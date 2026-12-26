@@ -25,7 +25,7 @@ mejor calidad. **Spotify** solo sirve para leer enlaces y playlists: la música 
 ### 2. Android
 
 #### Instalar
-1. En el teléfono, abre la [última versión](https://github.com/np3ir/orpheusdl/releases/latest) y baja el archivo `.apk`.
+1. En el teléfono, abre la [última versión](https://github.com/np3ir/elvigilante/releases/latest) y baja el archivo `.apk`.
 2. Ábrelo. Android pedirá permiso para instalar desde ahí: acéptalo solo para tu navegador o gestor de archivos.
 3. Abre **elvigilante**, lee el aviso y acepta los permisos de notificaciones y batería, para que siga bajando
    con la pantalla apagada.
@@ -59,7 +59,7 @@ carpeta, el orden de las carpetas y el nombre de los archivos.
 #### Instalar (una sola vez)
 1. Instala [Docker Desktop](https://www.docker.com/products/docker-desktop/), ábrelo y espera a que diga **Running**.
    Si Windows dice que falta la virtualización, actívala en la BIOS ("Virtualization", "VT-x" o "SVM").
-2. Baja [elvigilante-aio.zip](https://github.com/np3ir/orpheusdl/releases/latest/download/elvigilante-aio.zip)
+2. Baja [elvigilante-aio.zip](https://github.com/np3ir/elvigilante/releases/latest/download/elvigilante-aio.zip)
    y descomprímelo en una carpeta que no vayas a borrar.
 3. Windows: doble clic en **Iniciar.bat**. Mac o Linux: en una Terminal en esa carpeta, `./iniciar.sh`.
 4. Indica la **carpeta de tu música**. La primera vez tarda unos minutos.
@@ -116,8 +116,8 @@ winget install Git.Git Python.Python.3.13 Gyan.FFmpeg
 Cierra y vuelve a abrir PowerShell. Luego:
 
 ```powershell
-git clone https://github.com/np3ir/orpheusdl.git
-cd orpheusdl
+git clone https://github.com/np3ir/elvigilante.git
+cd elvigilante
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
@@ -127,13 +127,13 @@ Cuando diga **Ready**, abre una terminal nueva.
 Las de TIDAL, Qobuz, Deezer y Spotify van en la sección `"modules"` de este archivo, que es privado:
 
 ```powershell
-notepad "$HOME\orpheusdl\config\settings.json"
+notepad "$HOME\elvigilante\config\settings.json"
 ```
 
 Apple Music (te pide la cuenta y, si Apple lo manda, el código):
 
 ```powershell
-cd $HOME\orpheusdl
+cd $HOME\elvigilante
 .\.venv\Scripts\gamdl.exe auth
 ```
 
@@ -155,8 +155,10 @@ En `config\settings.json`, dentro de `"global"` → `"artist_downloading"`, pon 
 
 #### Actualizar
 
+Si lo instalaste antes del cambio de nombre, tu carpeta se llama `orpheusdl`: usa ese nombre en los comandos.
+
 ```powershell
-cd $HOME\orpheusdl
+cd $HOME\elvigilante
 git pull --ff-only
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
@@ -217,7 +219,7 @@ best quality. **Spotify** is only used to read links and playlists: the music co
 ### 2. Android phone
 
 #### Install
-1. On the phone, open the [latest release](https://github.com/np3ir/orpheusdl/releases/latest) and download the `.apk` file.
+1. On the phone, open the [latest release](https://github.com/np3ir/elvigilante/releases/latest) and download the `.apk` file.
 2. Open it. Android asks for permission to install from there: allow it only for your browser or file manager.
 3. Open **elvigilante**, read the warning and accept the notification and battery permissions, so it keeps
    downloading with the screen off.
@@ -251,7 +253,7 @@ the order of the folders and the file names.
 #### Install (once)
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), open it and wait until it says **Running**.
    If Windows says virtualization is missing, enable it in the BIOS ("Virtualization", "VT-x" or "SVM").
-2. Download [elvigilante-aio.zip](https://github.com/np3ir/orpheusdl/releases/latest/download/elvigilante-aio.zip)
+2. Download [elvigilante-aio.zip](https://github.com/np3ir/elvigilante/releases/latest/download/elvigilante-aio.zip)
    and unzip it into a folder you will not delete.
 3. Windows: double-click **Iniciar.bat**. Mac or Linux: in a Terminal in that folder, `./iniciar.sh`.
 4. Give it your **music folder**. The first time takes a few minutes.
@@ -307,8 +309,8 @@ winget install Git.Git Python.Python.3.13 Gyan.FFmpeg
 Close and reopen PowerShell. Then:
 
 ```powershell
-git clone https://github.com/np3ir/orpheusdl.git
-cd orpheusdl
+git clone https://github.com/np3ir/elvigilante.git
+cd elvigilante
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
@@ -318,13 +320,13 @@ When it says **Ready**, open a new terminal.
 TIDAL, Qobuz, Deezer and Spotify go in the `"modules"` section of this file, which is private:
 
 ```powershell
-notepad "$HOME\orpheusdl\config\settings.json"
+notepad "$HOME\elvigilante\config\settings.json"
 ```
 
 Apple Music (it asks for the account and, if Apple sends one, the code):
 
 ```powershell
-cd $HOME\orpheusdl
+cd $HOME\elvigilante
 .\.venv\Scripts\gamdl.exe auth
 ```
 
@@ -346,8 +348,10 @@ In `config\settings.json`, inside `"global"` → `"artist_downloading"`, set `"d
 
 #### Update
 
+If you installed it before the rename, your folder is called `orpheusdl`: use that name in the commands.
+
 ```powershell
-cd $HOME\orpheusdl
+cd $HOME\elvigilante
 git pull --ff-only
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```

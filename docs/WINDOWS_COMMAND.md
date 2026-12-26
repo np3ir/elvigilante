@@ -43,8 +43,8 @@ In PowerShell:
 ```powershell
 New-Item -ItemType Directory -Force "$env:USERPROFILE/Projects" | Out-Null
 Set-Location "$env:USERPROFILE/Projects"
-git clone https://github.com/np3ir/orpheusdl.git
-Set-Location OrpheusDL
+git clone https://github.com/np3ir/elvigilante.git
+Set-Location elvigilante
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
@@ -168,8 +168,8 @@ En PowerShell:
 ```powershell
 New-Item -ItemType Directory -Force "$env:USERPROFILE/Projects" | Out-Null
 Set-Location "$env:USERPROFILE/Projects"
-git clone https://github.com/np3ir/orpheusdl.git
-Set-Location OrpheusDL
+git clone https://github.com/np3ir/elvigilante.git
+Set-Location elvigilante
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 

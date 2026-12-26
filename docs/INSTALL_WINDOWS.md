@@ -46,8 +46,8 @@ Pick a new folder where you have permissions. Example:
 ```powershell
 New-Item -ItemType Directory -Force "$env:USERPROFILE/Projects" | Out-Null
 Set-Location "$env:USERPROFILE/Projects"
-git clone https://github.com/np3ir/orpheusdl.git
-Set-Location OrpheusDL
+git clone https://github.com/np3ir/elvigilante.git
+Set-Location elvigilante
 ```
 
 The service modules come with the code. Do
@@ -212,8 +212,8 @@ Elige una carpeta nueva donde tengas permisos. Ejemplo:
 ```powershell
 New-Item -ItemType Directory -Force "$env:USERPROFILE/Projects" | Out-Null
 Set-Location "$env:USERPROFILE/Projects"
-git clone https://github.com/np3ir/orpheusdl.git
-Set-Location OrpheusDL
+git clone https://github.com/np3ir/elvigilante.git
+Set-Location elvigilante
 ```
 
 Los módulos de los servicios vienen con el código.
