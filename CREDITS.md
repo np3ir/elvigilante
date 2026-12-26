@@ -25,7 +25,7 @@ que publicaron otras personas. El mérito de la base es de ellas.
 
 | Qué viene de tiddl | Dónde está |
 |---|---|
-| **Código copiado:** limpieza de nombres de archivos y carpetas, letra inicial y artistas sin repetir | `utils/strings.py` |
+| **Código copiado de tiddl-elvigilante** (no está en el tiddl original): limpieza de nombres de archivos y carpetas, letra inicial y artistas sin repetir | `utils/strings.py` |
 | El formato de nombres y carpetas de la música y los videos | `utils/utils.py`, `utils/tidal_videos.py` |
 | La forma de frenar las peticiones para que TIDAL no bloquee la cuenta | `modules/tidal/tidal_api.py`, `utils/rate_limit.py` |
 
@@ -94,7 +94,7 @@ other people published. The credit for the foundation is theirs.
 
 | What comes from tiddl | Where it is |
 |---|---|
-| **Copied code:** cleaning of file and folder names, initial letter, artists without repeats | `utils/strings.py` |
+| **Code copied from tiddl-elvigilante** (not in the original tiddl): cleaning of file and folder names, initial letter, artists without repeats | `utils/strings.py` |
 | The format of names and folders for music and videos | `utils/utils.py`, `utils/tidal_videos.py` |
 | The way requests are slowed down so TIDAL does not block the account | `modules/tidal/tidal_api.py`, `utils/rate_limit.py` |
 
