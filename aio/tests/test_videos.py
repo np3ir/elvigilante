@@ -115,3 +115,18 @@ def test_a_single_video_link_is_a_video_job_whatever_the_quality(tmp_path):
         assert queue.get(queue.submit('https://tidal.com/browse/track/1', 'hires')).quality == 'hires'
     finally:
         queue.close()
+
+
+def test_the_lyrics_result_stays_in_the_summary(tmp_path):
+    line = '[lyrics] saved 1 synced (.lrc) + 0 plain (.txt) in /lyrics; 0 already there; 0 with no lyrics anywhere'
+    queue = JobQueue([sys.executable, '-c', f'print("Done."); print("  {line}")'], tmp_path, tmp_path / 'logs',
+                     tmp_path / 'stage', tmp_path, recover=lambda *a, **k: None)
+    try:
+        job = queue.get(queue.submit('https://tidal.com/album/1', 'hires'))
+        for _ in range(200):
+            if job.state in ('done', 'failed'):
+                break
+            time.sleep(0.05)
+        assert job.summary == 'Done.\n' + line
+    finally:
+        queue.close()

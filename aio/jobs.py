@@ -14,7 +14,7 @@ from utils import tidal_videos
 QUALITIES = {'best', 'max', 'hires', '24', 'hifi', 'lossless', '16'}
 VIDEOS = 'video'       # TIDAL videos: `orpheus videos` instead of abq
 CANCEL_WAIT = 60       # seconds abq has to deliver the finished songs before it is killed
-RESULT_MARKS = ('To download:', '✔', '⚠', '•', 'Done.')
+RESULT_MARKS = ('To download:', '✔', '⚠', '•', 'Done.', '[lyrics]')
 
 
 @dataclass
