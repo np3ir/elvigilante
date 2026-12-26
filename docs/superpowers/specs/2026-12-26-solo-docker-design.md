@@ -1,6 +1,6 @@
 # En la PC, solo Docker (etapa 3) · On the computer, Docker only (stage 3)
 
-Estado: **pendiente de aprobación del dueño**.
+Estado: **aprobado por el dueño el 2026-12-26**.
 
 *English summary: elvigilante will no longer have a native Windows or Linux install, nor a Mac one. On computers it runs only in
 Docker; the desktop program's features move into its web page. The Android app is unchanged.*
