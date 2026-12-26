@@ -8,7 +8,8 @@ ESPAÑOL
 2. Abre el programa:
    - Windows: doble clic en Iniciar.bat
    - Mac / Linux: abre una Terminal en esta carpeta y escribe ./iniciar.sh
-3. La primera vez te pide la carpeta de tu música. Ahí se guardan las canciones.
+3. La primera vez te pide la carpeta de tu música y, si quieres, otra para los videos.
+   La música puede estar en la red: te pedirá el usuario y la contraseña de esa carpeta.
 4. Se abre la página http://localhost:8765 en tu navegador. Esa página es el programa:
    - "Cuentas": pon TUS cuentas (TIDAL, Qobuz, Deezer). Nunca se usan cuentas de otra persona.
    - "Apple Music": opcional. Entra con tu Apple ID (hace falta Apple Music activo).
@@ -33,7 +34,8 @@ ENGLISH
 2. Start the program:
    - Windows: double-click Iniciar.bat
    - Mac / Linux: open a Terminal in this folder and type ./iniciar.sh
-3. The first time it asks for your music folder. Songs are saved there.
+3. The first time it asks for your music folder and, if you wish, another one for videos.
+   Music can be on the network: it will ask for that folder's user name and password.
 4. The page http://localhost:8765 opens in your browser. That page is the program:
    - "Accounts": enter YOUR accounts (TIDAL, Qobuz, Deezer). Nobody else's accounts are ever used.
    - "Apple Music": optional. Sign in with your Apple ID (needs an active Apple Music plan).
