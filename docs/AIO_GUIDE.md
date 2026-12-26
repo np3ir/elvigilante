@@ -39,6 +39,21 @@ La primera vez:
 2. Descarga el programa (tarda unos minutos solo la primera vez).
 3. Abre la página **http://localhost:8765** en tu navegador. Esa página es el programa.
 
+#### Videos aparte y música en la red
+
+La primera vez, Iniciar pregunta si quieres **otra carpeta para los videos**. Si respondes que no, van a `Videos`
+dentro de tu carpeta de música. La carpeta de videos tiene que estar en ese equipo.
+
+También pregunta por una carpeta para las **letras**: si la das, se guardan ahí como archivos, con las mismas
+carpetas que tu música (las sirven TIDAL y Deezer). Sin carpeta, no se guardan. En `.env` es `LYRICS_DIR`.
+
+La **música** puede estar en una carpeta compartida de la red. En Windows elígela en la ventana (también sirve una
+unidad como `Z:`); en Mac o Linux escribe `//servidor/carpeta`. Iniciar te pide el usuario y la contraseña de esa
+carpeta y los guarda solo en el archivo `.env` de tu equipo (Docker no admite comas en ellos).
+
+¿Ya tenías el programa? Baja otra vez `elvigilante-aio.zip`, copia los archivos encima (conserva tu `.env`) y, para
+que vuelva a preguntar, borra la línea `MUSIC_DIR` de `.env`. También puedes añadir `VIDEO_DIR="D:/Videos"`.
+
 ### 4. Conecta tus cuentas (página "Cuentas")
 
 Basta con una. Mientras más cuentas tengas, más posibilidades hay de encontrar la mejor calidad.
@@ -131,6 +146,21 @@ The first time:
 1. It asks for your **music folder**. Songs are saved there, sorted like this: `B/Bad Bunny/(2025) Album name/`.
 2. It downloads the program (a few minutes, first time only).
 3. It opens **http://localhost:8765** in your browser. That page is the program.
+
+#### Separate videos and music on the network
+
+The first time, Iniciar asks whether you want **another folder for videos**. If you say no, they go to `Videos`
+inside your music folder. The videos folder has to be on that computer.
+
+It also asks for a **lyrics** folder: if you give one, lyrics are saved there as files, in the same folders as your
+music (TIDAL and Deezer serve them). Without a folder they are not saved. In `.env` it is `LYRICS_DIR`.
+
+The **music** can be in a shared network folder. On Windows pick it in the window (a drive such as `Z:` works too);
+on Mac or Linux type `//server/folder`. Iniciar asks for that folder's user name and password and keeps them only in
+the `.env` file on your computer (Docker cannot take commas in them).
+
+Already had the program? Download `elvigilante-aio.zip` again, copy the files over it (keep your `.env`) and, to be
+asked again, delete the `MUSIC_DIR` line from `.env`. You can also add `VIDEO_DIR="D:/Videos"`.
 
 ### 4. Connect your accounts ("Accounts" page)
 

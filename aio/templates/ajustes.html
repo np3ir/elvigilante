@@ -46,8 +46,8 @@
 <form id="video-form" class="card">
   <h2>{{ t('videos_title') }}</h2>
   <label for="v-folder">{{ t('videos_folder') }}</label>
-  <input id="v-folder" type="text" name="folder" value="{{ video_folder }}" placeholder="Videos" maxlength="200" spellcheck="false" autocomplete="off">
-  <p class="small">{{ t('videos_folder_help') }}</p>
+  <input id="v-folder" type="text" name="folder" value="{{ video_folder }}" placeholder="{{ '' if own_videos else 'Videos' }}" maxlength="200" spellcheck="false" autocomplete="off">
+  <p class="small">{{ t('videos_folder_own_help' if own_videos else 'videos_folder_help') }}</p>
   {% for group, choices, chosen, pieces in video_groups %}
   <div class="naming" data-group="{{ group }}">
     <label for="v-{{ group }}">{{ t('naming_' + group) }}</label>

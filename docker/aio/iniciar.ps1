@@ -17,19 +17,108 @@ function Write-EnvFile([string]$Dir, [string]$MusicDir) {
   [IO.File]::WriteAllText($envFile, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
 }
 
+function Set-EnvValue([string]$Dir, [string]$Name, [string]$Value) {
+  # single quotes: compose takes the value as typed ($ included). Empty value: the line goes.
+  $envFile = Join-Path $Dir '.env'
+  $lines = @()
+  if (Test-Path $envFile) {
+    $lines = @(Get-Content -LiteralPath $envFile -Encoding UTF8 | Where-Object { $_ -notmatch ('^\s*' + $Name + '\s*=') })
+  }
+  if ($Value) { $lines += $Name + "='" + $Value.Replace("'", "\'") + "'" }
+  [IO.File]::WriteAllText($envFile, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
+}
+
+function Get-DriveRoot([string]$Letter) { (Get-PSDrive -Name $Letter -ErrorAction SilentlyContinue).DisplayRoot }
+
+function ConvertTo-Share([string]$Path) {
+  # \\server\share\folder, or a mapped drive letter -> @{ Host; Path }; a folder on this PC -> nothing
+  if ($Path -match '^([A-Za-z]):\\?(.*)$') {
+    $rest = $Matches[2]
+    $root = Get-DriveRoot $Matches[1]
+    if (-not $root -or -not $root.StartsWith('\\')) { return $null }
+    $Path = $root.TrimEnd('\') + '\' + $rest
+  }
+  if ($Path -notmatch '^\\\\([^\\]+)\\(.+)$') { return $null }
+  return @{ Host = $Matches[1]; Path = $Matches[2].TrimEnd('\').Replace('\', '/') }
+}
+
+function Test-SmbText([string]$Text) { -not $Text.Contains(',') }   # a comma ends a mount option
+
+function Get-LanAddress([string]$Name) {
+  # asks the home network itself, so a VPN name server (Tailscale...) does not answer first
+  (Resolve-DnsName -Name $Name -LlmnrNetbiosOnly -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -match '^\d+\.\d+\.\d+\.\d+$' -and $_.IPAddress -notmatch '^169\.254\.' } |
+    Select-Object -First 1).IPAddress
+}
+
+function Get-Address([string]$Name) {
+  # Docker's little Linux does not know Windows computer names: give it the number.
+  if ($Name -match '^\d+\.\d+\.\d+\.\d+$') { return $Name }
+  $ip = Get-LanAddress $Name
+  if ($ip) { return $ip }
+  try {
+    $ip = [Net.Dns]::GetHostAddresses($Name) | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1
+    if ($ip) { return $ip.ToString() }
+  } catch { }
+  return $Name
+}
+
+function Request-Folders([string]$Dir) {
+  # asked the first time only; MUSIC_DIR is written last, so a half-done answer is asked again
+  foreach ($n in 'MUSIC_DIR','VIDEO_DIR','LYRICS_DIR','COMPOSE_FILE','COMPOSE_PATH_SEPARATOR','SMB_HOST','SMB_ADDR','SMB_PATH','SMB_USER','SMB_PASSWORD') {
+    Set-EnvValue $Dir $n $null
+  }
+  Write-Host 'Elige la carpeta de tu musica... / Choose your music folder...'
+  $folder = Select-MusicFolder
+  if (-not $folder) { Stop-WithMessage 'No elegiste carpeta. / No folder chosen.' 4 }
+  $share = ConvertTo-Share $folder
+  if ($share) {
+    Write-Host "Esa carpeta esta en la red (\\$($share.Host)). / That folder is on the network."
+    $user = Read-Host 'Usuario de esa carpeta / User name for that folder'
+    $secret = Read-Host 'Contrasena (no se ve) / Password (hidden)' -AsSecureString
+    $password = (New-Object Net.NetworkCredential('', $secret)).Password
+    if (-not ((Test-SmbText $user) -and (Test-SmbText $password) -and (Test-SmbText $share.Path))) {
+      Stop-WithMessage ("Docker no admite comas en el usuario, la contrasena ni la carpeta de red.`n" +
+                        "Docker cannot take commas in the network user, password or folder.") 4
+    }
+  }
+  if ((Read-Host 'Otra carpeta para los videos? (s/N) / A separate folder for videos? (y/N)') -match '^[sSyY]') {
+    $videos = Select-MusicFolder 'Elige la carpeta de tus videos / Choose your videos folder'
+    if (-not $videos -or (ConvertTo-Share $videos)) {
+      Write-Host 'Los videos van con la musica (la de videos debe estar en este PC). / Videos go with the music.'
+    } else { Set-EnvValue $Dir 'VIDEO_DIR' ($videos -replace '\\', '/') }
+  }
+  if ((Read-Host 'Guardar las letras en su propia carpeta? (s/N) / Save lyrics in their own folder? (y/N)') -match '^[sSyY]') {
+    $lyrics = Select-MusicFolder 'Elige la carpeta de las letras / Choose your lyrics folder'
+    if (-not $lyrics -or (ConvertTo-Share $lyrics)) {
+      Write-Host 'Sin letras (su carpeta debe estar en este PC). / No lyrics (the folder has to be on this PC).'
+    } else { Set-EnvValue $Dir 'LYRICS_DIR' ($lyrics -replace '\\', '/') }
+  }
+  if ($share) {
+    Set-EnvValue $Dir 'SMB_HOST' $share.Host
+    Set-EnvValue $Dir 'SMB_PATH' $share.Path
+    Set-EnvValue $Dir 'SMB_USER' $user
+    Set-EnvValue $Dir 'SMB_PASSWORD' $password
+    Set-EnvValue $Dir 'COMPOSE_PATH_SEPARATOR' ','
+    Set-EnvValue $Dir 'COMPOSE_FILE' 'compose.yaml,compose.red.yaml'
+    $folder = './local-unused'
+  }
+  Write-EnvFile -Dir $Dir -MusicDir $folder
+}
+
 function Get-EnvValue([string]$Dir, [string]$Name) {
   $envFile = Join-Path $Dir '.env'
   if (-not (Test-Path $envFile)) { return $null }
   foreach ($l in Get-Content -LiteralPath $envFile -Encoding UTF8) {
-    if ($l -match ('^\s*' + $Name + '\s*=\s*"?([^"]*)"?\s*$')) { return $Matches[1] }
+    if ($l -match ('^\s*' + $Name + '\s*=\s*["'']?(.*?)["'']?\s*$')) { return $Matches[1] }
   }
   return $null
 }
 
-function Select-MusicFolder {
+function Select-MusicFolder([string]$Title = 'Elige la carpeta donde se guarda tu musica / Choose your music folder') {
   Add-Type -AssemblyName System.Windows.Forms
   $d = New-Object System.Windows.Forms.FolderBrowserDialog
-  $d.Description = 'Elige la carpeta donde se guarda tu musica / Choose your music folder'
+  $d.Description = $Title
   $d.ShowNewFolderButton = $true
   if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { return $d.SelectedPath }
   return $null
@@ -74,18 +163,24 @@ if ($state -eq 'stopped') {
   }
 }
 
-if (-not (Get-EnvValue $Here 'MUSIC_DIR')) {
-  Write-Host 'Elige la carpeta de tu musica... / Choose your music folder...'
-  $folder = Select-MusicFolder
-  if (-not $folder) { Stop-WithMessage 'No elegiste carpeta. / No folder chosen.' 4 }
-  Write-EnvFile -Dir $Here -MusicDir $folder
-}
+if (-not (Get-EnvValue $Here 'MUSIC_DIR')) { Request-Folders $Here }
+$server = Get-EnvValue $Here 'SMB_HOST'
+if ($server) { Set-EnvValue $Here 'SMB_ADDR' (Get-Address $server) }
 
 Write-Host 'Buscando la version nueva... / Checking for a new version...'
 & docker compose pull
 if ($LASTEXITCODE -ne 0) { Write-Host '(sin conexion: uso la version que ya tienes / offline: using the version you have)' }
-& docker compose up -d
-if ($LASTEXITCODE -ne 0) { Stop-WithMessage 'No se pudo arrancar. / Could not start.' 5 }
+# -y: if the network folder's password or address changed, connect again; if not, nothing restarts.
+if ($server) { & docker compose up -d -y } else { & docker compose up -d }
+if ($LASTEXITCODE -ne 0) {
+  if ($server) {
+    Stop-WithMessage ("No pude abrir la carpeta de red. Revisa que $server este encendido y el usuario y la contrasena " +
+                      "(borra la linea MUSIC_DIR del archivo .env para que pregunte otra vez).`n" +
+                      "Could not open the network folder. Check that $server is on, and the user and password " +
+                      "(delete the MUSIC_DIR line in the .env file to be asked again).") 5
+  }
+  Stop-WithMessage 'No se pudo arrancar. / Could not start.' 5
+}
 
 $port = Get-EnvValue $Here 'AIO_PORT'
 if (-not $port) { $port = '8765' }

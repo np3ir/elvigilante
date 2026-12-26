@@ -9,10 +9,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from utils import tidal_videos
+
 QUALITIES = {'best', 'max', 'hires', '24', 'hifi', 'lossless', '16'}
 VIDEOS = 'video'       # TIDAL videos: `orpheus videos` instead of abq
 CANCEL_WAIT = 60       # seconds abq has to deliver the finished songs before it is killed
-RESULT_MARKS = ('To download:', '✔', '⚠', '•', 'Done.')
+RESULT_MARKS = ('To download:', '✔', '⚠', '•', 'Done.', 'Nothing to download.', '[lyrics]')
 
 
 @dataclass
@@ -62,6 +64,8 @@ class JobQueue:
         url = check_url(url)
         if quality not in QUALITIES and quality != VIDEOS:
             raise ValueError('unknown quality')
+        if (tidal_videos.parse(url) or ('',))[0] == 'video':   # a single video, like `orpheus <link>`
+            quality = VIDEOS
         job = Job(uuid.uuid4().hex[:12], url, quality)
         with self._cv:
             self._jobs[job.id] = job

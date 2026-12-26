@@ -31,7 +31,7 @@ if (page === 'inicio') {
     if (r.ok) { form.url.value = ''; say(msg, ''); refreshJobs(); } else say(msg, T.bad_link, 'bad');
   });
   async function refreshJobs() {
-    const { data } = await api('GET', '/api/jobs');
+    const { data } = await api('GET', `/api/jobs?lang=${document.documentElement.lang}`);
     $('#preparing').hidden = !data.preparing;
     const list = $('#jobs');
     const jobs = (data.jobs || []).slice().reverse();

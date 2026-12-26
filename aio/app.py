@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from utils import tidal_videos
 
-from . import i18n, naming, settingsfile
+from . import i18n, messages, naming, settingsfile
 from .accounts import Accounts
 from .apple import ALL_SERVICES, Apple
 from .jobs import QUALITIES, JobQueue
@@ -46,15 +46,18 @@ class JobIn(BaseModel):
     quality: str = 'best'
 
 
-def _job_out(job):
+def _job_out(job, request):
+    lang = i18n.pick_lang(request.query_params.get('lang'), request.headers.get('accept-language'))
     return {'id': job.id, 'url': job.url, 'quality': job.quality, 'state': job.state,
-            'progress': job.progress, 'summary': job.summary}
+            'progress': messages.progress(job.progress, lang), 'summary': messages.summary(job.summary, lang)}
 
 
 def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd: list[str] = ('orpheus',),
-               **queue_kwargs) -> FastAPI:
+               videos_dir: Path | None = None,
+               lyrics_dir: Path | None = None, **queue_kwargs) -> FastAPI:
     data_dir, music_dir = Path(data_dir), Path(music_dir)
     config_dir = data_dir / 'config'
+    videos_root = Path(videos_dir or music_dir)   # where the videos folder lives
 
     @asynccontextmanager
     async def lifespan(app):
@@ -80,6 +83,34 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             return (settingsfile.read(settings_path).get('global') or {}).get(section) or {}
         except (OSError, ValueError):
             return {}
+
+    def place_videos():
+        """The videos folder follows the mounts: into its own one when there is one, back out when not."""
+        saved = settings_of('general').get('video_download_path') or ''
+        if videos_dir:
+            wanted = saved if saved and Path(saved).is_relative_to(videos_root) else str(videos_root)
+        else:
+            wanted = '' if saved and Path(saved).is_relative_to('/videos') else saved
+        if wanted != saved:
+            settingsfile.update(settings_path, lambda s: s.setdefault('global', {}).setdefault('general', {})
+                                .update(video_download_path=wanted))
+
+    def place_lyrics():
+        """Lyrics are saved only when they have their own folder."""
+        saved = settings_of('artist_best_quality').get('lyrics_folder') or ''
+        # Without its mount, only a folder that really is there is kept (and never the unused mount).
+        keep = saved and Path(saved) != Path('/lyrics') and Path(saved).is_dir()
+        wanted = str(lyrics_dir) if lyrics_dir else saved if keep else ''
+        if wanted != saved:
+            settingsfile.update(settings_path, lambda s: s.setdefault('global', {})
+                                .setdefault('artist_best_quality', {}).update(lyrics_folder=wanted))
+
+    if settings_path.exists():
+        try:
+            place_videos()
+            place_lyrics()
+        except (OSError, ValueError):
+            pass                      # unreadable settings: the page must still open
 
     def abq_settings() -> dict:
         return settings_of('artist_best_quality')
@@ -122,8 +153,9 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         folders, names = naming.split(settings_of('formatting').get(naming.SETTING))
         v_folders, v_names = naming.video_split(settings_of('formatting').get(naming.VIDEO_SETTING))
         chosen = settings_of('general').get('video_download_path') or ''
-        inside = Path(chosen).relative_to(music_dir).as_posix() if chosen and Path(chosen).is_relative_to(music_dir) else ''
-        return render(request, 'ajustes', naming=naming, video_folder=inside, video_groups=[
+        inside = Path(chosen).relative_to(videos_root).as_posix() if chosen and Path(chosen).is_relative_to(videos_root) else ''
+        inside = '' if inside == '.' else inside
+        return render(request, 'ajustes', naming=naming, video_folder=inside, own_videos=bool(videos_dir), video_groups=[
             ('folders', tidal_videos.FOLDERS, v_folders, naming.VIDEO_FOLDER_PIECES),
             ('names', tidal_videos.NAMES, v_names, tidal_videos.PIECES)], groups=[
             ('folders', naming.FOLDERS, folders, naming.FOLDER_PIECES), ('names', naming.NAMES, names, naming.NAME_PIECES)])
@@ -169,7 +201,8 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
 
         def change(s):
             g = s.setdefault('global', {})
-            g.setdefault('general', {})['video_download_path'] = str(music_dir / inside) if inside else ''
+            g.setdefault('general', {})['video_download_path'] = (
+                str(videos_root / inside) if inside else str(videos_root) if videos_dir else '')
             g.setdefault('formatting', {})[naming.VIDEO_SETTING] = template
         settingsfile.update(settings_path, change)
         return {'ok': True}
@@ -186,16 +219,16 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             raise HTTPException(400, str(e))
 
     @app.get('/api/jobs')
-    def jobs():
+    def jobs(request: Request):
         q = app.state.queue
-        return {'preparing': q.preparing, 'jobs': [_job_out(j) for j in q.list()]}
+        return {'preparing': q.preparing, 'jobs': [_job_out(j, request) for j in q.list()]}
 
     @app.get('/api/jobs/{job_id}')
-    def job(job_id: str):
+    def job(job_id: str, request: Request):
         j = app.state.queue.get(job_id)
         if j is None:
             raise HTTPException(404, 'no such job')
-        return _job_out(j)
+        return _job_out(j, request)
 
     @app.post('/api/jobs/{job_id}/cancel')
     def cancel(job_id: str):
@@ -268,5 +301,7 @@ def _prepare_cmd(music_dir: Path):
 
 def app_from_env() -> FastAPI:
     music = Path(os.environ.get('AIO_MUSIC', '/music'))
+    videos = Path('/videos') if os.environ.get('AIO_VIDEO_DIR') else None
     return create_app(Path(os.environ.get('AIO_DATA', '/data')), music,
-                      os.environ.get('ABQ_CMD', 'abq').split(), prepare_cmd=_prepare_cmd(music))
+                      os.environ.get('ABQ_CMD', 'abq').split(), videos_dir=videos,
+                      lyrics_dir=Path('/lyrics') if os.environ.get('AIO_LYRICS_DIR') else None, prepare_cmd=_prepare_cmd(music))
