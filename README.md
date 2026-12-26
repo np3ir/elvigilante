@@ -30,6 +30,8 @@ the **best FLAC**.
 
 There are **three versions** of the same program. All of them are in the [latest release](https://github.com/np3ir/orpheusdl/releases/latest).
 
+First time? Follow the **[step-by-step tutorial](docs/TUTORIAL.md#english)**.
+
 | Version | Who it is for | How to install it |
 |---|---|---|
 | **Windows (original)** | You use the terminal and want every option | [Step by step, just below](#1-install-on-windows-step-by-step) |
