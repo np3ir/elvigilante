@@ -1,9 +1,11 @@
-# OrpheusDL (np3ir fork)
+# elvigilante
 
 Download music in **FLAC (top quality)** from **Tidal, Qobuz, Deezer and Apple Music**, also starting from **Spotify** links.
 Paste a link and it downloads. With one extra command (`abq`) it downloads a whole
 **artist, album, playlist or track**, picking — track by track — the service with
 the **best FLAC**.
+
+Mejora e integra OrpheusDL y otros proyectos · Improves and integrates OrpheusDL and other projects: **[CREDITS.md](CREDITS.md)**
 
 **[English](#english) · [Español](#español)**
 
@@ -28,7 +30,7 @@ the **best FLAC**.
 
 ## English
 
-There are **three versions** of the same program. All of them are in the [latest release](https://github.com/np3ir/orpheusdl/releases/latest).
+There are **three versions** of the same program. All of them are in the [latest release](https://github.com/np3ir/elvigilante/releases/latest).
 
 First time? Follow the **[step-by-step tutorial](docs/TUTORIAL.md#english)**.
 
@@ -57,8 +59,8 @@ When it finishes, **close and reopen PowerShell** so it picks up what you instal
 **Step B — download and install OrpheusDL.** Paste this in PowerShell:
 
 ```powershell
-git clone https://github.com/np3ir/orpheusdl.git
-cd orpheusdl
+git clone https://github.com/np3ir/elvigilante.git
+cd elvigilante
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
@@ -69,7 +71,7 @@ When it says **"Ready"**, **open a new terminal** and the commands work from any
 Open the config file and fill in your details for each service:
 
 ```powershell
-notepad "$HOME\orpheusdl\config\settings.json"
+notepad "$HOME\elvigilante\config\settings.json"
 ```
 
 Find the `"modules"` section and fill in the user/password or tokens for Qobuz,
@@ -80,7 +82,7 @@ uploaded to GitHub.)
 if Apple sends one, the 6-digit code. The password is not stored:
 
 ```powershell
-cd $HOME\orpheusdl
+cd $HOME\elvigilante
 .\.venv\Scripts\gamdl.exe auth
 ```
 
@@ -134,8 +136,10 @@ To change the place and the names, in `config/settings.json`: `general.video_dow
 
 ### Update to the latest version
 
+If you installed it before the rename, your folder is called `orpheusdl`: use that name in the commands.
+
 ```powershell
-cd $HOME\orpheusdl
+cd $HOME\elvigilante
 'qobuz','deezer','tidal','spotify','applemusic' | Where-Object { Test-Path "modules\$_\.git" } | ForEach-Object { New-Item -ItemType Directory -Force modules_old | Out-Null; Move-Item "modules\$_" modules_old }
 git pull --ff-only
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
@@ -155,7 +159,7 @@ The services (Qobuz, Tidal, Deezer, Spotify and Apple Music) now come with the c
 
 ## Español
 
-Hay **tres versiones** del mismo programa. Todas están en la [última versión publicada](https://github.com/np3ir/orpheusdl/releases/latest).
+Hay **tres versiones** del mismo programa. Todas están en la [última versión publicada](https://github.com/np3ir/elvigilante/releases/latest).
 
 ¿Primera vez? Sigue el **[tutorial paso a paso](docs/TUTORIAL.md)**.
 
@@ -184,8 +188,8 @@ Cuando termine, **cierra y vuelve a abrir PowerShell** (para que reconozca lo in
 **Paso B — Descarga e instala OrpheusDL.** Pega esto en PowerShell:
 
 ```powershell
-git clone https://github.com/np3ir/orpheusdl.git
-cd orpheusdl
+git clone https://github.com/np3ir/elvigilante.git
+cd elvigilante
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
@@ -197,7 +201,7 @@ desde cualquier carpeta.
 Abre el archivo de configuración y escribe tus datos de cada servicio:
 
 ```powershell
-notepad "$HOME\orpheusdl\config\settings.json"
+notepad "$HOME\elvigilante\config\settings.json"
 ```
 
 Busca la sección `"modules"` y rellena usuario/contraseña o tokens de Qobuz, Tidal,
@@ -207,7 +211,7 @@ Deezer y/o Spotify. Guarda y cierra. (Ese archivo es privado y **no** se sube a 
 manda, el código de 6 dígitos. La contraseña no se guarda:
 
 ```powershell
-cd $HOME\orpheusdl
+cd $HOME\elvigilante
 .\.venv\Scripts\gamdl.exe auth
 ```
 
@@ -261,8 +265,10 @@ Para cambiar el sitio y los nombres, en `config/settings.json`: `general.video_d
 
 ### Actualizar a la última versión
 
+Si lo instalaste antes del cambio de nombre, tu carpeta se llama `orpheusdl`: usa ese nombre en los comandos.
+
 ```powershell
-cd $HOME\orpheusdl
+cd $HOME\elvigilante
 'qobuz','deezer','tidal','spotify','applemusic' | Where-Object { Test-Path "modules\$_\.git" } | ForEach-Object { New-Item -ItemType Directory -Force modules_old | Out-Null; Move-Item "modules\$_" modules_old }
 git pull --ff-only
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
@@ -324,8 +330,8 @@ Qobuz, Deezer, Tidal, Spotify and Apple Music are in `modules/`, part of this re
 
 ### Manual installation (Linux/macOS or without `install.ps1`)
 ```bash
-git clone https://github.com/np3ir/orpheusdl.git
-cd orpheusdl
+git clone https://github.com/np3ir/elvigilante.git
+cd elvigilante
 python -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-core.txt -r modules/applemusic/requirements.txt
 python orpheus.py <url>            # the first run creates config/settings.json

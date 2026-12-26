@@ -8,8 +8,8 @@ los valores por defecto funcionan. Cambia una, guarda el archivo, y listo.
 
 **[English](#english) · [Español](#español)**
 
-> Open it with: `notepad "$HOME\orpheusdl\config\settings.json"`
-> Ábrelo con: `notepad "$HOME\orpheusdl\config\settings.json"`
+> Open it with: `notepad "$HOME\elvigilante\config\settings.json"`
+> Ábrelo con: `notepad "$HOME\elvigilante\config\settings.json"`
 
 ---
 

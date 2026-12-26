@@ -23,7 +23,7 @@ que publicaron otras personas. El mérito de la base es de ellas.
 **[tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante) es de np3ir.** Se hizo a partir de [tiddl](https://github.com/oskvr37/tiddl), de oskvr37.
 Licencia [MIT](LICENSES/tiddl-MIT.txt) en tiddl-elvigilante; el tiddl original se publica hoy con Apache-2.0.
 
-Parte del código de tiddl-elvigilante puede venir de otras fuentes que no quedaron anotadas. Si reconoces código tuyo, avisa en [Issues](https://github.com/np3ir/orpheusdl/issues) y se añade el crédito.
+Parte del código de tiddl-elvigilante puede venir de otras fuentes que no quedaron anotadas. Si reconoces código tuyo, avisa en [Issues](https://github.com/np3ir/elvigilante/issues) y se añade el crédito.
 
 | Qué viene de tiddl | Dónde está |
 |---|---|
@@ -76,7 +76,7 @@ El servicio opcional [MusicLink](https://musiclink.one) se usa, con tu propia cl
 
 Los repositorios de OrpheusDL, de sus módulos y de MQA-identifier-python **no publican una licencia**. Aquí se les
 da crédito, pero eso no equivale a un permiso de sus autores. Si eres autor de algo de esta lista y quieres que se
-corrija o se retire, abre un aviso en [Issues](https://github.com/np3ir/orpheusdl/issues).
+corrija o se retire, abre un aviso en [Issues](https://github.com/np3ir/elvigilante/issues).
 
 TIDAL, Qobuz, Deezer, Apple Music y Spotify son marcas de sus dueños; este proyecto no está afiliado a ellos.
 
@@ -103,7 +103,7 @@ other people published. The credit for the foundation is theirs.
 **[tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante) is by np3ir.** It was made starting from [tiddl](https://github.com/oskvr37/tiddl), by oskvr37.
 [MIT](LICENSES/tiddl-MIT.txt) license in tiddl-elvigilante; the original tiddl is published today under Apache-2.0.
 
-Some of the code in tiddl-elvigilante may come from other sources that were not written down. If you recognize your code, say so in [Issues](https://github.com/np3ir/orpheusdl/issues) and the credit will be added.
+Some of the code in tiddl-elvigilante may come from other sources that were not written down. If you recognize your code, say so in [Issues](https://github.com/np3ir/elvigilante/issues) and the credit will be added.
 
 | What comes from tiddl | Where it is |
 |---|---|
@@ -156,6 +156,6 @@ The optional [MusicLink](https://musiclink.one) service is used, with your own k
 
 The OrpheusDL repositories, its modules and MQA-identifier-python **publish no license**. They are credited here,
 but that is not the same as permission from their authors. If you wrote something on this list and want it corrected
-or removed, open a note in [Issues](https://github.com/np3ir/orpheusdl/issues).
+or removed, open a note in [Issues](https://github.com/np3ir/elvigilante/issues).
 
 TIDAL, Qobuz, Deezer, Apple Music and Spotify are trademarks of their owners; this project is not affiliated with them.

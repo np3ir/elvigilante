@@ -12,7 +12,7 @@ También lee enlaces de Spotify.
 
 ### Instalar
 
-1. En el teléfono, baja el archivo `.apk` de la [última versión](https://github.com/np3ir/orpheusdl/releases/latest).
+1. En el teléfono, baja el archivo `.apk` de la [última versión](https://github.com/np3ir/elvigilante/releases/latest).
 2. Ábrelo. Android te pedirá permiso para instalar apps desde ese sitio: acéptalo solo para tu navegador o tu gestor de archivos.
 3. Abre **elvigilante** y toca un servicio para entrar en tu cuenta.
 
@@ -48,7 +48,7 @@ It also reads Spotify links.
 
 ### Install
 
-1. On the phone, get the `.apk` file from the [latest release](https://github.com/np3ir/orpheusdl/releases/latest).
+1. On the phone, get the `.apk` file from the [latest release](https://github.com/np3ir/elvigilante/releases/latest).
 2. Open it. Android asks for permission to install apps from that source: allow it only for your browser or file manager.
 3. Open **elvigilante** and tap a service to sign in.
 
