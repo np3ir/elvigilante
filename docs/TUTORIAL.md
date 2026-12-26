@@ -4,6 +4,8 @@
 
 ## Español
 
+Este programa mejora e integra el trabajo de otros: [créditos](../CREDITS.md#español).
+
 Baja música en FLAC, y videos de TIDAL, pegando un enlace. Necesitas **tus propias cuentas** con suscripción.
 
 > Solo para uso personal, educativo y de archivo. No está afiliado a TIDAL, Qobuz, Deezer, Apple Music ni Spotify.
@@ -193,6 +195,8 @@ Los videos de Apple Music no se bajan (están protegidos), y YouTube no está in
 ---
 
 ## English
+
+This program improves and integrates other people's work: [credits](../CREDITS.md#english).
 
 Downloads music in FLAC, and TIDAL videos, from a link you paste. You need **your own accounts** with a subscription.
 
