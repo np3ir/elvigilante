@@ -16,7 +16,7 @@ from utils import tidal_videos
 from . import i18n, messages, naming, settingsfile
 from .accounts import Accounts
 from .apple import ALL_SERVICES, Apple
-from .jobs import QUALITIES, JobQueue
+from .jobs import QUALITIES, JobQueue, extract_links
 from .qobuz_login import QobuzLoginError
 from .security import LocalOnly
 
@@ -214,9 +214,22 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     @app.post('/api/jobs')
     def submit(body: JobIn):
         try:
-            return {'id': app.state.queue.submit(body.url, body.quality)}
+            links = extract_links(body.url)          # one link, or a whole list
+            if not links:
+                raise ValueError('not an http(s) link')
+            ids = app.state.queue.submit_many(links, body.quality)
+            return {'id': ids[0], 'ids': ids}
         except ValueError as e:
             raise HTTPException(400, str(e))
+
+    @app.post('/api/jobs/cancel-all')
+    def cancel_all():
+        app.state.queue.cancel_all()
+        return {'ok': True}
+
+    @app.post('/api/jobs/retry-failed')
+    def retry_failed():
+        return {'retried': app.state.queue.retry_failed()}
 
     @app.get('/api/jobs')
     def jobs(request: Request):
