@@ -1,0 +1,183 @@
+# Tutorial de elvigilante
+
+Baja música en FLAC, y videos de TIDAL, pegando un enlace. Necesitas **tus propias cuentas** con suscripción.
+
+> Solo para uso personal, educativo y de archivo. No está afiliado a TIDAL, Qobuz, Deezer, Apple Music ni Spotify.
+> Cumple los términos de cada servicio y las leyes de tu país. Lo descargado no se comparte ni se redistribuye.
+
+## 1. Elige tu forma de usarlo
+
+| Si quieres usarlo en... | Ve a | Dificultad |
+|---|---|---|
+| Un teléfono Android | [Android](#2-android) | La más fácil |
+| Windows, Mac o Linux, con botones en el navegador | [Docker](#3-windows-mac-o-linux-con-el-navegador) | Fácil |
+| Windows, escribiendo comandos | [Terminal](#4-windows-con-la-terminal) | Para quien quiere más control |
+
+Servicios: **TIDAL, Qobuz, Deezer y Apple Music**. Con uno basta; con más, hay más posibilidades de encontrar la
+mejor calidad. **Spotify** solo sirve para leer enlaces y playlists: la música se baja de los otros.
+
+## 2. Android
+
+### Instalar
+1. En el teléfono, abre la [última versión](https://github.com/np3ir/orpheusdl/releases/latest) y baja el archivo `.apk`.
+2. Ábrelo. Android pedirá permiso para instalar desde ahí: acéptalo solo para tu navegador o gestor de archivos.
+3. Abre **elvigilante**, lee el aviso y acepta los permisos de notificaciones y batería, para que siga bajando
+   con la pantalla apagada.
+
+La app no está en Google Play. En algunos países Google puede añadir pasos o bloquear la instalación
+([explicación de Google](https://developer.android.com/developer-verification/guides)).
+
+### Bajar música
+1. Toca un servicio y entra en tu cuenta.
+2. Pega un enlace, o en la app de música usa **Compartir** y elige elvigilante.
+3. Elige **Mejor calidad** o **CD** y toca **Bajar**.
+4. Si es un artista o una playlist, el pedido dice **Toca para confirmar**: revísalo y empieza.
+
+### Videos (solo TIDAL)
+- **Solo videos:** elige **Videos** y pega el enlace de un artista o una playlist. El enlace de un video se baja sin elegir nada.
+- **Música y videos juntos:** en **Cambiar → Dónde y cómo guardar**, marca **Con enlaces de artista, bajar también
+  sus videos de TIDAL**. Cada enlace de artista crea dos pedidos, y confirmas cada uno.
+
+### Dónde quedan
+La música en `Music/OrpheusDL` y los videos en `Movies/OrpheusDL`. En **Dónde y cómo guardar** cambias la
+carpeta, el orden de las carpetas y el nombre de los archivos.
+
+**Actualizar:** instala el `.apk` nuevo encima. Tus cuentas y tu música se quedan.
+
+## 3. Windows, Mac o Linux con el navegador
+
+### Instalar (una sola vez)
+1. Instala [Docker Desktop](https://www.docker.com/products/docker-desktop/), ábrelo y espera a que diga **Running**.
+   Si Windows dice que falta la virtualización, actívala en la BIOS ("Virtualization", "VT-x" o "SVM").
+2. Baja [elvigilante-aio.zip](https://github.com/np3ir/orpheusdl/releases/latest/download/elvigilante-aio.zip)
+   y descomprímelo en una carpeta que no vayas a borrar.
+3. Windows: doble clic en **Iniciar.bat**. Mac o Linux: en una Terminal en esa carpeta, `./iniciar.sh`.
+4. Indica la **carpeta de tu música**. La primera vez tarda unos minutos.
+5. Se abre **http://localhost:8765**. Esa página es el programa.
+
+![Página Inicio](tutorial/docker-inicio.png)
+
+### Conectar tus cuentas (página "Cuentas")
+
+![Página Cuentas](tutorial/docker-cuentas.png)
+
+| Servicio | Qué haces |
+|---|---|
+| TIDAL | **Conectar TIDAL**, abre el enlace e inicia sesión allí. |
+| Qobuz | **Conectar Qobuz**, entra en la página de Qobuz y vuelves al programa. |
+| Deezer | Correo y contraseña, o el ARL. Luego **Guardar y probar**. |
+| Spotify | Opcional, solo para leer enlaces. |
+
+**Apple Music** tiene su propia página. Escribe tu Apple ID y contraseña y pulsa **Iniciar sesión**; si llega un
+código de 6 dígitos, escríbelo (tienes cinco minutos). La contraseña no se guarda. Apple cuenta el programa como
+un dispositivo más, con un máximo de 10.
+
+![Página Apple Music](tutorial/docker-apple.png)
+
+### Bajar
+En **Inicio**, pega el enlace, elige la **Calidad** y pulsa **Descargar**. Puedes poner varios enlaces: bajan uno
+detrás de otro, y **Cancelar** detiene uno sin borrar lo ya bajado. Lo que ya tienes no se vuelve a bajar.
+La primera vez revisa tu biblioteca, y puede tardar.
+
+Para videos, elige **Videos (solo TIDAL)** en la lista de calidad.
+
+### Ajustes
+
+![Página Ajustes](tutorial/docker-ajustes.png)
+
+- **Calidad por defecto** y **Servicios que se usan**.
+- **Con enlaces de artista, bajar también sus videos de TIDAL:** márcala y pulsa **Guardar**.
+- **Carpetas y nombres** de la música, y la carpeta y los nombres de los videos.
+
+### Actualizar, parar y volver a abrir
+- **Actualizar:** vuelve a abrir Iniciar; busca la versión nueva y conserva tus cuentas.
+- **Parar:** en una Terminal en la carpeta, `docker compose stop`.
+- **Nunca** uses `docker compose down -v`: borra tus cuentas y la sesión de Apple.
+
+## 4. Windows con la terminal
+
+### Instalar
+Abre **PowerShell** y pega:
+
+```powershell
+winget install Git.Git Python.Python.3.13 Gyan.FFmpeg
+```
+
+Cierra y vuelve a abrir PowerShell. Luego:
+
+```powershell
+git clone https://github.com/np3ir/orpheusdl.git
+cd orpheusdl
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+Cuando diga **Ready**, abre una terminal nueva.
+
+### Cuentas
+Las de TIDAL, Qobuz, Deezer y Spotify van en la sección `"modules"` de este archivo, que es privado:
+
+```powershell
+notepad "$HOME\orpheusdl\config\settings.json"
+```
+
+Apple Music (te pide la cuenta y, si Apple lo manda, el código):
+
+```powershell
+cd $HOME\orpheusdl
+.\.venv\Scripts\gamdl.exe auth
+```
+
+### Usar
+
+| Quiero | Comando |
+|---|---|
+| Bajar un enlace | `orpheus "enlace"` |
+| La mejor calidad entre todos mis servicios | `abq "enlace"` |
+| Ver qué bajaría, sin bajar | `abq "enlace" --dry` |
+| Calidad CD o 24 bits | `abq "enlace" -q 16` o `-q 24` |
+| Guardar en otra carpeta, una vez | `abq "enlace" -o D:\Musica` |
+| Los videos de un artista o playlist | `orpheus videos "enlace de TIDAL"` |
+
+Pon el enlace siempre entre comillas. Con **Ctrl-C** cortas; al repetirlo, salta lo ya bajado.
+
+### Música y videos juntos
+En `config\settings.json`, dentro de `"global"` → `"artist_downloading"`, pon `"download_videos": true`.
+
+### Actualizar
+
+```powershell
+cd $HOME\orpheusdl
+git pull --ff-only
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+Si instalaste **antes de la versión 2.3.0**, una sola vez, antes del `git pull`:
+
+```powershell
+'qobuz','deezer','tidal','spotify','applemusic' | Where-Object { Test-Path "modules\$_\.git" } | ForEach-Object { New-Item -ItemType Directory -Force modules_old | Out-Null; Move-Item "modules\$_" modules_old }
+```
+
+## 5. Cómo quedan los archivos
+
+- Música: `B/Bad Bunny/(2025) Nombre del álbum/`.
+- Videos: `B/Bad Bunny/(año) artistas - título`, en `.mp4` (o `.ts` si no hay ffmpeg).
+- Un invitado que solo aparece en el título (`feat. X`) pasa a los artistas.
+- Un álbum de varios artistas va en la carpeta del principal; las etiquetas conservan todos.
+
+**Videos de un enlace de Qobuz, Deezer o Apple Music:** el artista se busca en TIDAL por su nombre. Entre varios
+con el mismo nombre se toma el claramente más popular; si ninguno destaca, no se bajan videos. Si tu artista es
+poco conocido y comparte nombre con uno famoso, usa su enlace de TIDAL.
+
+## 6. Si algo no funciona
+
+| Qué pasa | Qué hacer |
+|---|---|
+| "orpheus / abq no se reconoce" | Abre una terminal nueva. |
+| Pide FFmpeg | Instálalo y abre una terminal nueva. |
+| Una cuenta da error | Revisa los datos y que la suscripción esté activa. |
+| "Docker Desktop no está funcionando" | Ábrelo y espera a **Running**. |
+| La página no responde | Espera un minuto y abre Iniciar otra vez. |
+| El puerto 8765 está ocupado | Añade `AIO_PORT=8766` al archivo `.env` y abre Iniciar. |
+| Quiero cambiar la carpeta de música (Docker) | Borra `.env` y abre Iniciar. |
+
+Los videos de Apple Music no se bajan (están protegidos), y YouTube no está incluido.
