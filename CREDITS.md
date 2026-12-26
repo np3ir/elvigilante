@@ -23,6 +23,8 @@ que publicaron otras personas. El mérito de la base es de ellas.
 [tiddl](https://github.com/oskvr37/tiddl), de **oskvr37**, y su versión [tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante)
 (np3ir). Licencia [MIT](LICENSES/tiddl-MIT.txt) en tiddl-elvigilante; el tiddl original se publica hoy con Apache-2.0.
 
+Parte del código de tiddl-elvigilante puede venir de otras fuentes que no quedaron anotadas. Si reconoces código tuyo, avisa en [Issues](https://github.com/np3ir/orpheusdl/issues) y se añade el crédito.
+
 | Qué viene de tiddl | Dónde está |
 |---|---|
 | **Código copiado de tiddl-elvigilante** (no está en el tiddl original): limpieza de nombres de archivos y carpetas, letra inicial y artistas sin repetir | `utils/strings.py` |
@@ -91,6 +93,8 @@ other people published. The credit for the foundation is theirs.
 
 [tiddl](https://github.com/oskvr37/tiddl), by **oskvr37**, and its version [tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante)
 (np3ir). [MIT](LICENSES/tiddl-MIT.txt) license in tiddl-elvigilante; the original tiddl is published today under Apache-2.0.
+
+Some of the code in tiddl-elvigilante may come from other sources that were not written down. If you recognize your code, say so in [Issues](https://github.com/np3ir/orpheusdl/issues) and the credit will be added.
 
 | What comes from tiddl | Where it is |
 |---|---|
