@@ -31,6 +31,15 @@ Parte del código de tiddl-elvigilante puede venir de otras fuentes que no queda
 | El formato de nombres y carpetas de la música y los videos | `utils/utils.py`, `utils/tidal_videos.py` |
 | La forma de frenar las peticiones para que TIDAL no bloquee la cuenta | `modules/tidal/tidal_api.py`, `utils/rate_limit.py` |
 
+### streamrip y el recorrido anterior
+
+Antes de tiddl-elvigilante, parte del manejo de nombres se hizo sobre [streamrip](https://github.com/nathom/streamrip) (nathom, GPL-3.0),
+en [streamrip-elvigilante](https://github.com/np3ir/streamrip-elvigilante) y [track.py](https://github.com/np3ir/track.py).
+
+También sirvieron, como programas usados y de los que se aprendió:
+[Tidal-Media-Downloader](https://github.com/yaronzz/Tidal-Media-Downloader-PRO) (yaronzz), [zotify](https://github.com/zotify-dev/zotify),
+[deemon](https://github.com/digitalec/deemon) (digitalec) y [QobuzDownloaderX](https://github.com/ImAiiR/QobuzDownloaderX) (AiiR).
+
 ### Código incluido o adaptado de otros proyectos
 
 | Qué | De quién | Licencia |
@@ -101,6 +110,15 @@ Some of the code in tiddl-elvigilante may come from other sources that were not 
 | **Code copied from tiddl-elvigilante** (not in the original tiddl): cleaning of file and folder names, initial letter, artists without repeats | `utils/strings.py` |
 | The format of names and folders for music and videos | `utils/utils.py`, `utils/tidal_videos.py` |
 | The way requests are slowed down so TIDAL does not block the account | `modules/tidal/tidal_api.py`, `utils/rate_limit.py` |
+
+### streamrip and the road before
+
+Before tiddl-elvigilante, part of the name handling was built on [streamrip](https://github.com/nathom/streamrip) (nathom, GPL-3.0),
+in [streamrip-elvigilante](https://github.com/np3ir/streamrip-elvigilante) and [track.py](https://github.com/np3ir/track.py).
+
+These also helped, as programs that were used and learned from:
+[Tidal-Media-Downloader](https://github.com/yaronzz/Tidal-Media-Downloader-PRO) (yaronzz), [zotify](https://github.com/zotify-dev/zotify),
+[deemon](https://github.com/digitalec/deemon) (digitalec) and [QobuzDownloaderX](https://github.com/ImAiiR/QobuzDownloaderX) (AiiR).
 
 ### Code included or adapted from other projects
 
