@@ -13,6 +13,7 @@
     <option value="best" {% if quality == 'best' %}selected{% endif %}>{{ t('q_best') }}</option>
     <option value="hires" {% if quality == 'hires' %}selected{% endif %}>{{ t('q_hires') }}</option>
     <option value="lossless" {% if quality == 'lossless' %}selected{% endif %}>{{ t('q_lossless') }}</option>
+    <option value="video">{{ t('q_video') }}</option>
   </select>
   <button type="submit">{{ t('download_button') }}</button>
   <p class="msg" id="job-msg" role="status"></p>

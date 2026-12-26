@@ -113,6 +113,17 @@ Full `abq` guide: [docs/ARTIST_BEST_QUALITY.md](docs/ARTIST_BEST_QUALITY.md).
 Everything is saved to the folder in `download_path` (in the config). You can stop
 with **Ctrl-C** anytime; running it again skips what's already downloaded.
 
+**TIDAL videos** — every video of an artist or a playlist, or a single one:
+
+```powershell
+orpheus videos "https://tidal.com/artist/33005"
+orpheus "https://tidal.com/browse/video/VIDEO_ID"
+```
+
+They are saved in your download folder, in `Videos\<artist>`. ffmpeg makes them `.mp4`; without it they stay `.ts`.
+To change the place and the names, in `config/settings.json`: `general.video_download_path` (empty = `Videos` inside your download folder) and
+`formatting.video_format` (default `{artist}/{artist} - {title}`; pieces: `{artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}`). `-o <folder>` changes it once.
+
 ### Update to the latest version
 
 ```powershell
@@ -221,6 +232,17 @@ Guía completa de `abq`: [docs/ARTIST_BEST_QUALITY.md](docs/ARTIST_BEST_QUALITY.
 
 Todo se guarda en la carpeta que pusiste en `download_path` (en la config).
 Puedes cortar con **Ctrl-C** cuando quieras; al volver a lanzarlo salta lo ya descargado.
+
+**Videos de TIDAL** — todos los videos de un artista o de una playlist, o uno solo:
+
+```powershell
+orpheus videos "https://tidal.com/artist/33005"
+orpheus "https://tidal.com/browse/video/ID_DEL_VIDEO"
+```
+
+Se guardan en tu carpeta de descargas, en `Videos\<artista>`. Con ffmpeg quedan en `.mp4`; sin él, en `.ts`.
+Para cambiar el sitio y los nombres, en `config/settings.json`: `general.video_download_path` (vacío = `Videos` dentro de tu carpeta de descargas) y
+`formatting.video_format` (por defecto `{artist}/{artist} - {title}`; piezas: `{artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}`). `-o <carpeta>` lo cambia una vez.
 
 ### Actualizar a la última versión
 

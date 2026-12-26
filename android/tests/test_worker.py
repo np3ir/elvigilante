@@ -100,7 +100,7 @@ def test_multi_disc_album_uses_disc_folders(tmp_path):
 
 
 def test_unsafe_names_are_cleaned():
-    from worker import clean
+    from naming import clean
     assert clean('AC/DC') == 'AC_DC' and clean('..') == 'Desconocido' and clean('') == 'Desconocido'
     assert clean('What?.') == 'What_' and len(clean('ñ' * 300).encode()) <= 120
 

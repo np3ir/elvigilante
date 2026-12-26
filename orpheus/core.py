@@ -126,6 +126,8 @@ class Orpheus:
         self.default_global_settings = {
             "general": {
                 "download_path": "./downloads/",
+                # Where videos go (`orpheus videos`). Empty: a Videos folder inside download_path.
+                "video_download_path": "",
                 "download_quality": "hifi",
                 "search_limit": 25,
                 "disabled_search_platforms": [],
@@ -180,6 +182,8 @@ class Orpheus:
                 "track_filename_format": "{track_number}. {artist} - {name}",
                 "playlist_track_filename_format": "",
                 "single_full_path_format": "{artist} - {name}",
+                # Videos: {artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}
+                "video_format": "{artist}/{artist} - {title}",
                 "metadata_separator": ", ",
                 "filename_separator": "",
                 "split_metadata": False,

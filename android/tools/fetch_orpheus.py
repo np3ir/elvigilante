@@ -1,4 +1,5 @@
 """Build app/src/main/assets/orpheus.zip from the pinned OrpheusDL commits."""
+import hashlib
 import io
 import tarfile
 import urllib.request
@@ -17,6 +18,8 @@ SOURCES = [
     ('np3ir/orpheusdl-spotify', 'ec2f70673bf78fb7804154ba75a6436552f16192', 'utils/', ('spotify_embed_api.py',)),
 ]
 TARGET = Path(__file__).resolve().parents[1] / 'app/src/main/assets/orpheus.zip'
+# Taken from this same repository, as they are now.
+LOCAL = ('utils/tidal_videos.py',)
 
 
 def main():
@@ -32,7 +35,12 @@ def main():
                     if member.isfile() and (not keep or name.startswith(keep)):
                         out.writestr(prefix + name, tar.extractfile(member).read())
             print(repo, commit)
-        out.writestr('VERSION', '\n'.join(f'{repo} {commit} {" ".join(keep)}' for repo, commit, _, keep in SOURCES))
+        versions = [f'{repo} {commit} {" ".join(keep)}' for repo, commit, _, keep in SOURCES]
+        for name in LOCAL:
+            data = (TARGET.parents[5] / name).read_bytes()
+            out.writestr(name, data)
+            versions.append(f'{name} {hashlib.sha256(data).hexdigest()}')  # the app unpacks again when it changes
+        out.writestr('VERSION', '\n'.join(versions))
     print(TARGET, TARGET.stat().st_size, 'bytes')
 
 

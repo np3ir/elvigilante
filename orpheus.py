@@ -192,6 +192,15 @@ def main():
 
         media_types = '/'.join(i.name for i in DownloadTypeEnum)
 
+        # TIDAL videos: `orpheus videos <links>` for those of an artist or a playlist; a single video link needs no word.
+        from utils import tidal_videos
+        if orpheus_mode == 'videos' or (tidal_videos.parse(args.arguments[0]) or ('',))[0] == 'video':
+            links = args.arguments[1:] if orpheus_mode == 'videos' else args.arguments
+            if not links:
+                print('Use: orpheus videos <TIDAL video, artist or playlist link>')
+                exit(1)
+            exit(1 if tidal_videos.run(orpheus, links, args.output) else 0)
+
         if orpheus_mode == 'search' or orpheus_mode == 'luckysearch':
             if len(args.arguments) > 3:
                 modulename_input = args.arguments[1].lower()

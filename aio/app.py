@@ -11,6 +11,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
+from utils import tidal_videos
+
 from . import i18n, naming, settingsfile
 from .accounts import Accounts
 from .apple import ALL_SERVICES, Apple
@@ -25,6 +27,12 @@ templates = Jinja2Templates(directory=HERE / 'templates')
 class SettingsIn(BaseModel):
     quality: str = 'best'
     disabled_services: list[str] = []
+
+
+class VideosIn(BaseModel):
+    folder: str = ''
+    folders: str
+    names: str
 
 
 class NamingIn(BaseModel):
@@ -50,6 +58,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     @asynccontextmanager
     async def lifespan(app):
         queue_kwargs.setdefault('services', lambda: app.state.apple.services())
+        queue_kwargs.setdefault('videos_cmd', list(orpheus_cmd))
         app.state.queue = JobQueue(abq_cmd, music_dir=music_dir, log_dir=config_dir / 'logs',
                                    stage_dir=config_dir / 'staging', config_dir=config_dir,
                                    **queue_kwargs)
@@ -109,7 +118,12 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     @app.get('/ajustes', response_class=HTMLResponse)
     def settings_page(request: Request):
         folders, names = naming.split(settings_of('formatting').get(naming.SETTING))
-        return render(request, 'ajustes', naming=naming, groups=[
+        v_folders, v_names = naming.video_split(settings_of('formatting').get(naming.VIDEO_SETTING))
+        chosen = settings_of('general').get('video_download_path') or ''
+        inside = Path(chosen).relative_to(music_dir).as_posix() if chosen and Path(chosen).is_relative_to(music_dir) else ''
+        return render(request, 'ajustes', naming=naming, video_folder=inside, video_groups=[
+            ('folders', tidal_videos.FOLDERS, v_folders, naming.VIDEO_FOLDER_PIECES),
+            ('names', tidal_videos.NAMES, v_names, tidal_videos.PIECES)], groups=[
             ('folders', naming.FOLDERS, folders, naming.FOLDER_PIECES), ('names', naming.NAMES, names, naming.NAME_PIECES)])
 
     @app.get('/api/settings')
@@ -140,6 +154,21 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             raise HTTPException(400, str(e))
         settingsfile.update(settings_path, lambda s: s.setdefault('global', {}).setdefault('formatting', {})
                             .update({naming.SETTING: template}))
+        return {'ok': True}
+
+    @app.post('/api/videos')
+    def save_videos(body: VideosIn):
+        try:
+            inside = naming.video_folder(body.folder)
+            template = naming.video_join(body.folders, body.names)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+        def change(s):
+            g = s.setdefault('global', {})
+            g.setdefault('general', {})['video_download_path'] = str(music_dir / inside) if inside else ''
+            g.setdefault('formatting', {})[naming.VIDEO_SETTING] = template
+        settingsfile.update(settings_path, change)
         return {'ok': True}
 
     @app.get('/health')

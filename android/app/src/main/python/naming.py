@@ -18,13 +18,31 @@ NAMES = {
     'title_artist': '{name} - {artist}',
     'pc': '{disc_number}-{track_number}. {name}{explicit}',
 }
+# The same for videos; the pieces are those of utils/tidal_videos.py.
+VIDEO_FOLDERS = {'': '{artist}', 'letter': '{artist_initials}/{artist}', 'year': '{release_year}/{artist}', 'none': ''}
+VIDEO_NAMES = {
+    '': '{artist} - {title}',
+    'year': '({release_year}) {artists} - {title}{explicit}',
+    'title': '{title}',
+    'date': '{release_date} {artist} - {title}',
+}
 _PIECE = re.compile(r'\{(\w+)\}')
-_folders = _names = ''
+_folders = _names = _video_folders = _video_names = ''
 
 
 def choose(folders, names):
     global _folders, _names
     _folders, _names = folders, names
+
+
+def choose_videos(folders, names):
+    global _video_folders, _video_names
+    _video_folders, _video_names = folders, names
+
+
+def video_format():
+    """The whole format of a video: folders/name."""
+    return '/'.join(filter(None, (_format(VIDEO_FOLDERS, _video_folders), _format(VIDEO_NAMES, _video_names))))
 
 
 def place(tag, name, folders=None, names=None):

@@ -2,6 +2,8 @@
 OrpheusDL reads them all from one setting: single_full_path_format = folders/name."""
 import re
 
+from utils import tidal_videos
+
 SETTING = 'single_full_path_format'
 FOLDERS = ('{artist_initials}/{album_artist}/({release_year}) {album}', '{album_artist}/({release_year}) {album}/{cd}',
            '{album_artist}/{album}/{cd}', '{album_artist} - {album}/{cd}', '{genre}/{album_artist}/{album}/{cd}',
@@ -19,7 +21,11 @@ _PIECE = re.compile(r'\{(\w+)\}')
 
 def example(text: str) -> str:
     """How a choice of the list looks. The disc folder is told apart, under the list."""
-    return ' / '.join(filter(None, _PIECE.sub(lambda m: '' if m[1] == 'cd' else SAMPLE[m[1]], text).split('/')))
+    return example_with(text, SAMPLE)
+
+
+def example_with(text: str, sample: dict) -> str:
+    return ' / '.join(filter(None, _PIECE.sub(lambda m: '' if m[1] == 'cd' else sample[m[1]], text).split('/')))
 
 
 def problem(text: str, pieces, needed: str = '') -> str:
@@ -48,3 +54,36 @@ def join(folders: str, name: str) -> str:
     if wrong:
         raise ValueError(wrong)
     return f'{folders}/{name}' if folders else name
+
+
+# Videos (TIDAL): the pieces and choices of utils/tidal_videos.py, in their own setting.
+VIDEO_SETTING = 'video_format'
+VIDEO_SAMPLE = {'artist': 'Coldplay', 'artists': 'Coldplay, BTS', 'artist_initials': 'C', 'title': 'My Universe',
+                'release_year': '2021', 'release_date': '2021-09-30', 'explicit': ' (explicit)'}
+VIDEO_FOLDER_PIECES = ('artist', 'artist_initials', 'release_year')
+
+
+def video_example(text: str) -> str:
+    return example_with(text, VIDEO_SAMPLE)
+
+
+def video_split(full: str):
+    folders, _, name = (full or tidal_videos.DEFAULT_FORMAT).rpartition('/')
+    return folders, name
+
+
+def video_join(folders: str, name: str) -> str:
+    folders, name = folders.strip(), name.strip()
+    wrong = problem(folders, VIDEO_FOLDER_PIECES) or problem(name, tidal_videos.PIECES, 'title')
+    if wrong:
+        raise ValueError(wrong)
+    return f'{folders}/{name}' if folders else name
+
+
+def video_folder(text: str) -> str:
+    """A folder inside the music folder. '' is the usual Videos one."""
+    text = (text or '').strip().replace('\\', '/').strip('/')
+    if text and (re.search(r'[:*?"<>|\x00-\x1f]', text) or len(text) > 200
+                 or any(part.strip(' .') == '' for part in text.split('/'))):
+        raise ValueError('format_bad_sign')
+    return text

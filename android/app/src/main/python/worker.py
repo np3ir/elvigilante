@@ -120,15 +120,18 @@ def _video(store, host, job):
         raise _Pause('space')
     pieces, whole = os.path.join(folder, 'video.ts'), os.path.join(folder, 'video.mp4')
     try:
-        videos.download(service.module().session, job['media_id'], pieces, lambda: _check(store, host, job))
+        client = service.module().session
+        row = client.get_video(job['media_id'])
+        videos.download(client, job['media_id'], pieces, lambda: _check(store, host, job))
         # A phone that cannot make the .mp4 keeps the .ts, which players also open.
         path, extension = (whole, '.mp4') if host.remux(pieces, whole) else (pieces, '.ts')
-        artist = clean(job['artist'])
+        *folders, stem = videos.place(naming.video_format(), row, lambda part: clean(part, 200))
+        folder_in = '/'.join(folders)
         try:
-            uri = str(host.publishVideo(path, artist, clean(f"{job['artist']} - {title}", 200) + extension))
+            uri = str(host.publishVideo(path, folder_in, stem + extension))
         except Exception:
-            if host.trouble():
-                raise _Pause(host.trouble()) from None
+            if host.videoTrouble():
+                raise _Pause(host.videoTrouble()) from None
             raise
     except bridge.NotReady as e:
         raise _Pause(e.why) from None
@@ -140,7 +143,7 @@ def _video(store, host, job):
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     store.save_file('tidal', job['media_id'], videos.QUALITY, '', videos.QUALITY, uri, title)
-    store.saved_in(job['request_id'], f'{host.videoFolder()}/{artist}')
+    store.saved_in(job['request_id'], f'{host.videoFolder()}/{folder_in}'.rstrip('/'))
     return result('ready')
 
 

@@ -34,6 +34,7 @@ class Phone:
     def __init__(self): self.saved = {}
     def stopping(self): return False
     def trouble(self): return ''
+    def videoTrouble(self): return ''
     def changed(self): pass
     def exists(self, uri): return uri in self.saved
     def videoFolder(self): return 'Movies/OrpheusDL'
@@ -104,3 +105,18 @@ worker.work(store, phone)
 show([phone.saved, state()['state'], os.listdir(bridge.downloads()) if os.path.exists(bridge.downloads()) else []])
 ''')
     assert got == [{}, 'failed', []]
+
+
+def test_the_chosen_folders_and_name(tmp_path):
+    got = run(tmp_path, VIDEOS + '''
+import naming
+answers['videos/1'] = video(1, 'Clip 1', releaseDate='2001-05-04', artists=[{'name': 'Ola'}, {'name': 'Mar'}])
+naming.choose_videos('letter', 'year')
+add('https://tidal.com/video/1')
+worker.work(store, phone)
+naming.choose_videos('none', '{title} {release_date}')
+add('https://tidal.com/video/2')
+worker.work(store, phone)
+show([sorted(phone.saved), state()['info']['saved']])
+''')
+    assert got == [['/Clip 2.mp4', 'O/Ola/(2001) Ola, Mar - Clip 1.mp4'], 'Movies/OrpheusDL']

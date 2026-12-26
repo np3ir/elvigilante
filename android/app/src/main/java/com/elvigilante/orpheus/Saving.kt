@@ -18,23 +18,33 @@ object Saving {
     fun setNaming(context: Context, folders: String, names: String) =
         memory(context).edit().putString("folders", folders).putString("names", names).apply()
 
+    fun videoFolders(context: Context) = memory(context).getString("video_folders", null).orEmpty()
+    fun videoNames(context: Context) = memory(context).getString("video_names", null).orEmpty()
+    fun setVideoNaming(context: Context, folders: String, names: String) =
+        memory(context).edit().putString("video_folders", folders).putString("video_names", names).apply()
+
+    /** The folder chosen for videos alone, or null: then they go with the songs. */
+    fun videoTree(context: Context): Uri? = memory(context).getString("video_tree", null)?.let(Uri::parse)
+
     /** The chosen folder, or null for the usual one. */
     fun tree(context: Context): Uri? = memory(context).getString("save_tree", null)?.let(Uri::parse)
 
     /** False when it is not a folder of the phone (a cloud, for instance). The permission of the earlier
      *  folders is kept: that is how their songs are still recognised. */
-    fun setTree(context: Context, tree: Uri?): Boolean {
+    fun setTree(context: Context, tree: Uri?, key: String = "save_tree"): Boolean {
         if (tree != null) {
             if (tree.authority != PHONE_FILES) return false
             context.contentResolver.takePersistableUriPermission(tree,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
-        memory(context).edit().putString("save_tree", tree?.toString()).apply()
+        memory(context).edit().putString(key, tree?.toString()).apply()
         return true
     }
 
-    fun label(context: Context): String {
-        val (volume, path) = split(DocumentsContract.getTreeDocumentId(tree(context) ?: return DEFAULT))
+    fun label(context: Context): String = tree(context)?.let(::name) ?: DEFAULT
+
+    fun name(tree: Uri): String {
+        val (volume, path) = split(DocumentsContract.getTreeDocumentId(tree))
         return if (volume == "primary") path else (t("Tarjeta SD", "SD card") + "/$path").trimEnd('/')
     }
 

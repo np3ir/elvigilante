@@ -42,6 +42,28 @@
   <button type="submit">{{ t('save_settings') }}</button>
   <p class="msg" role="status"></p>
 </form>
+<form id="video-form" class="card">
+  <h2>{{ t('videos_title') }}</h2>
+  <label for="v-folder">{{ t('videos_folder') }}</label>
+  <input id="v-folder" type="text" name="folder" value="{{ video_folder }}" placeholder="Videos" maxlength="200" spellcheck="false" autocomplete="off">
+  <p class="small">{{ t('videos_folder_help') }}</p>
+  {% for group, choices, chosen, pieces in video_groups %}
+  <div class="naming" data-group="{{ group }}">
+    <label for="v-{{ group }}">{{ t('naming_' + group) }}</label>
+    <select id="v-{{ group }}">
+      {% for c in choices %}<option value="{{ c }}" {% if c == chosen %}selected{% endif %}>{{ naming.video_example(c) or t('naming_flat') }}</option>
+      {% endfor %}<option value="custom" {% if chosen not in choices %}selected{% endif %}>{{ t('naming_custom') }}</option>
+    </select>
+    <div class="custom" {% if chosen in choices %}hidden{% endif %}>
+      <input type="text" name="{{ group }}" value="{{ chosen }}" maxlength="300" spellcheck="false" autocomplete="off" aria-label="{{ t('naming_' + group) }}">
+      <div class="pieces">{% for p in pieces %}<button type="button" data-piece="{{ p }}" data-sample="{{ naming.VIDEO_SAMPLE[p] }}">{{ t('video_piece_' + p) }}</button>{% endfor %}</div>
+      <p class="small">{{ t('naming_result') }} <strong class="result"></strong></p>
+    </div>
+  </div>
+  {% endfor %}
+  <button type="submit">{{ t('save_settings') }}</button>
+  <p class="msg" role="status"></p>
+</form>
 <section class="card">
   <h2>{{ t('update_title') }}</h2>
   <p>{{ t('update_text') }}</p>

@@ -138,8 +138,8 @@ if (page === 'ajustes') {
     say(msg, r.ok ? T.settings_saved : T.saved_error, r.ok ? 'good' : 'bad');
   });
 
-  const naming = $('#naming-form');
-  for (const group of naming.querySelectorAll('.naming')) {
+  const naming = $('#naming-form'), videos = $('#video-form');
+  for (const group of document.querySelectorAll('.naming')) {
     const choice = $('select', group), text = $('input', group), pieces = [...group.querySelectorAll('[data-piece]')];
     const show = () => {
       $('.custom', group).hidden = choice.value !== 'custom';
@@ -158,5 +158,10 @@ if (page === 'ajustes') {
     ev.preventDefault();
     const r = await api('POST', '/api/naming', { folders: naming.elements.folders.value, names: naming.elements.names.value });
     say($('.msg', naming), r.ok ? T.settings_saved : T[r.data.detail] || T.format_unknown, r.ok ? 'good' : 'bad');
+  });
+  videos.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const r = await api('POST', '/api/videos', { folder: videos.elements.folder.value, folders: videos.elements.folders.value, names: videos.elements.names.value });
+    say($('.msg', videos), r.ok ? T.settings_saved : T[r.data.detail] || T.format_unknown, r.ok ? 'good' : 'bad');
   });
 }

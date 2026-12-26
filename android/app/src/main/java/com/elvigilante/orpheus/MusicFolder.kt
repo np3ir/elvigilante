@@ -30,11 +30,19 @@ class MusicFolder(private val context: Context) {
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY))
 
     /** Videos go to their own place: Android does not take them in Music. */
-    fun videoFolder() = if (Saving.tree(context) == null) VIDEOS else Saving.label(context) + "/Videos"
+    fun videoFolder() = Saving.videoTree(context)?.let(Saving::name)
+        ?: if (Saving.tree(context) == null) VIDEOS else Saving.label(context) + "/Videos"
 
-    fun publishVideo(path: String, folder: String, name: String): String = Saving.tree(context)
-        ?.let { publishIn(it, File(path), "Videos/$folder", name) }
-        ?: publishInPhone(path, "$VIDEOS/$folder", name, if (name.endsWith(".mp4")) "video/mp4" else "video/mp2t",
+    /** [trouble] for the place of the videos. */
+    fun videoTrouble(): String {
+        val tree = Saving.videoTree(context) ?: return trouble()
+        return if (there(DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)))) "" else "folder"
+    }
+
+    fun publishVideo(path: String, folder: String, name: String): String = Saving.videoTree(context)
+        ?.let { publishIn(it, File(path), folder, name) }
+        ?: Saving.tree(context)?.let { publishIn(it, File(path), "Videos/$folder", name) }
+        ?: publishInPhone(path, "$VIDEOS/$folder".trimEnd('/'), name, if (name.endsWith(".mp4")) "video/mp4" else "video/mp2t",
             MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY))
 
     /** A folder as the owner knows it: the chosen one instead of the usual one. */

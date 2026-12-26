@@ -241,6 +241,7 @@ private fun Home(shared: String?, onSharedTaken: () -> Unit) {
 @Composable
 private fun SavingChoices(state: UiState, onClose: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) Engine.saveIn(it) }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) Engine.saveVideosIn(it) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(t("Dónde y cómo guardar", "Where and how to save")) },
@@ -256,11 +257,23 @@ private fun SavingChoices(state: UiState, onClose: () -> Unit) {
                 if (state.saveIn != Saving.DEFAULT) TextButton(onClick = { Engine.saveIn(null) }) { Text(t("Volver a ${Saving.DEFAULT}", "Back to ${Saving.DEFAULT}")) }
                 Text(t("Android no deja usar Download ni la raíz: crea una carpeta dentro.", "Android does not allow Download itself or the root: create a folder inside."),
                     style = MaterialTheme.typography.bodySmall)
-                Choices(t("Carpetas", "Folders"), FOLDERS, state.folders, PIECES - listOf("track_number", "name", "explicit"), "") { Engine.setNaming(it, state.names) }
-                Choices(t("Nombre del archivo", "File name"), NAMES, state.names, PIECES - "cd", "name") { Engine.setNaming(state.folders, it) }
+                Choices(t("Carpetas", "Folders"), FOLDERS, state.folders, PIECES - listOf("track_number", "name", "explicit"), "", PIECES) { Engine.setNaming(it, state.names) }
+                Choices(t("Nombre del archivo", "File name"), NAMES, state.names, PIECES - "cd", "name", PIECES) { Engine.setNaming(state.folders, it) }
                 Text(t("Vale para lo próximo que bajes. Lo ya bajado se queda donde está. Una playlist en su propia carpeta no usa esto: va dentro de Playlists, numerada en orden.",
                     "It counts for what you download next. What you have stays where it is. A playlist in its own folder does not use this: it goes inside Playlists, numbered in order."),
                     style = MaterialTheme.typography.bodySmall)
+                Text("Videos", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
+                Text(t("Lugar", "Place"), style = MaterialTheme.typography.titleSmall)
+                Text(state.videoIn)
+                TextButton(onClick = {
+                    try { videoPicker.launch(null) } catch (e: ActivityNotFoundException) {
+                        Engine.say(both("Este teléfono no tiene selector de carpetas", "This phone has no folder picker"))
+                    }
+                }) { Text(t("Elegir otra carpeta para videos", "Choose another folder for videos")) }
+                if (state.videoChosen) TextButton(onClick = { Engine.saveVideosIn(null) }) { Text(t("Volver a la de siempre", "Back to the usual one")) }
+                Choices(t("Carpetas de videos", "Video folders"), VIDEO_FOLDERS, state.videoFolders,
+                    VIDEO_PIECES.filterKeys { it in listOf("artist", "artist_initials", "release_year") }, "", VIDEO_PIECES) { Engine.setVideoNaming(it, state.videoNames) }
+                Choices(t("Nombre del video", "Video name"), VIDEO_NAMES, state.videoNames, VIDEO_PIECES, "title", VIDEO_PIECES) { Engine.setVideoNaming(state.videoFolders, it) }
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(t("Listo", "Done")) } },
@@ -273,6 +286,18 @@ private val PIECES = linkedMapOf(
     "album" to ("Álbum" to "Album"), "name" to ("Título" to "Title"), "track_number" to ("Número" to "Number"), "disc_number" to ("Disco" to "Disc"),
     "cd" to ("Carpeta CD 1, CD 2" to "Folder CD 1, CD 2"), "release_year" to ("Año" to "Year"), "genre" to ("Género" to "Genre"),
     "label" to ("Sello" to "Label"), "quality" to ("Calidad" to "Quality"), "isrc" to ("ISRC" to "ISRC"), "explicit" to ("Explícita" to "Explicit"))
+
+private val VIDEO_PIECES = linkedMapOf(
+    "artist" to ("Artista" to "Artist"), "artists" to ("Todos los artistas" to "All artists"), "artist_initials" to ("Letra" to "Letter"),
+    "title" to ("Título" to "Title"), "release_year" to ("Año" to "Year"), "release_date" to ("Fecha" to "Date"), "explicit" to ("Explícito" to "Explicit"))
+
+private val VIDEO_SAMPLE = mapOf("artist" to "Coldplay", "artists" to "Coldplay, BTS", "artist_initials" to "C", "title" to "My Universe",
+    "release_year" to "2021", "release_date" to "2021-09-30", "explicit" to " (explicit)")
+
+/** The named ones are in naming.py. */
+private val VIDEO_FOLDERS = listOf("" to "{artist}", "letter" to "{artist_initials}/{artist}", "year" to "{release_year}/{artist}", "none" to "")
+private val VIDEO_NAMES = listOf("" to "{artist} - {title}", "year" to "({release_year}) {artists} - {title}",
+    "title" to "{title}", "date" to "{release_date} {artist} - {title}")
 
 /** What each piece puts, for the owner. */
 private fun meaning(piece: String) = when (piece) {
@@ -308,7 +333,7 @@ private val NAMES = listOf("" to "{track_number}. {artist} - {name}", "number_ti
     "{artist} - {album} - {track_number} - {name}" to "{artist} - {album} - {track_number} - {name}",
     "{artist} - {name} [{quality}]" to "{artist} - {name} [{quality}]", "{name}" to "{name}")
 
-private fun sample(format: String) = PIECE.replace(format) { SAMPLE[it.groupValues[1]].orEmpty() }.replace("/", " / ")
+private fun sample(format: String, values: Map<String, String> = SAMPLE) = PIECE.replace(format) { values[it.groupValues[1]].orEmpty() }.replace("/", " / ")
 
 /** Where the songs that are not in a playlist's own folder go, with the names of the pieces. */
 private fun usualPlace(state: UiState): String {
@@ -318,9 +343,9 @@ private fun usualPlace(state: UiState): String {
 }
 
 /** What is wrong with a format, or null. `needed` is a piece it cannot go without. */
-private fun problem(format: String, needed: String): String? {
+private fun problem(format: String, needed: String, all: Map<String, Pair<String, String>>): String? {
     val used = PIECE.findAll(format).map { it.groupValues[1] }.toList()
-    val unknown = used.firstOrNull { it !in PIECES }
+    val unknown = used.firstOrNull { it !in all }
     return when {
         unknown != null -> t("No conozco la pieza {$unknown}", "There is no piece called {$unknown}")
         PIECE.replace(format, "").any { it == '{' || it == '}' } -> t("Hay una llave sin cerrar", "A brace is not closed")
@@ -331,18 +356,20 @@ private fun problem(format: String, needed: String): String? {
 }
 
 @Composable
-private fun Choices(title: String, choices: List<Pair<String, String>>, chosen: String, pieces: Map<String, Pair<String, String>>, needed: String, onChoose: (String) -> Unit) {
+private fun Choices(title: String, choices: List<Pair<String, String>>, chosen: String, pieces: Map<String, Pair<String, String>>, needed: String, all: Map<String, Pair<String, String>>, onChoose: (String) -> Unit) {
+    val video = all === VIDEO_PIECES
+    val samples = if (video) VIDEO_SAMPLE else SAMPLE
     val known = choices.firstOrNull { it.first == chosen }
     var custom by rememberSaveable { mutableStateOf(known == null) }
     var format by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(known?.second ?: chosen)) }
 
     fun write(new: TextFieldValue) {
         format = new
-        if (problem(new.text, needed) == null) onChoose(new.text.trim())  // until it is right, the last good one counts
+        if (problem(new.text, needed, all) == null) onChoose(new.text.trim())  // until it is right, the last good one counts
     }
 
     Text(title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
-    for ((value, example) in choices) Choice(sample(example).ifEmpty { t("Todo junto, sin carpetas", "All together, no folders") }, !custom && value == chosen) {
+    for ((value, example) in choices) Choice(sample(example, samples).ifEmpty { t("Todo junto, sin carpetas", "All together, no folders") }, !custom && value == chosen) {
         custom = false
         onChoose(value)
     }
@@ -354,13 +381,13 @@ private fun Choices(title: String, choices: List<Pair<String, String>>, chosen: 
         }
     }
     if (custom) {
-        val wrong = problem(format.text, needed)
+        val wrong = problem(format.text, needed, all)
         var explain by rememberSaveable { mutableStateOf(false) }
         Text(t("Toca las piezas para añadirlas. Cada una se cambia por el dato de la canción. Entre ellas escribe lo que quieras: espacios, guiones, paréntesis. Debajo ves cómo queda.",
             "Tap the pieces to add them. Each one becomes that detail of the song. Between them write what you like: spaces, dashes, brackets. Below you see the result."),
             style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(format, ::write, Modifier.fillMaxWidth(), isError = wrong != null,
-            supportingText = { Text(wrong ?: t("Queda así: ${sample(format.text)}", "Result: ${sample(format.text)}")) })
+            supportingText = { Text(wrong ?: t("Queda así: ${sample(format.text, samples)}", "Result: ${sample(format.text, samples)}")) })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((piece, name) in pieces) AssistChip(onClick = {
                 val (from, to) = format.selection.min to format.selection.max
@@ -375,7 +402,7 @@ private fun Choices(title: String, choices: List<Pair<String, String>>, chosen: 
         }
         if (explain) for ((piece, name) in pieces) Column(Modifier.padding(bottom = 8.dp)) {
             Text("${t(name.first, name.second)}  {$piece}", style = MaterialTheme.typography.titleSmall)
-            Text(meaning(piece) + t(" Ejemplo: ", " Example: ") + SAMPLE[piece].orEmpty().trim(), style = MaterialTheme.typography.bodySmall)
+            Text((if (video) "" else meaning(piece) + " ") + t("Ejemplo: ", "Example: ") + samples[piece].orEmpty().trim(), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -484,7 +511,7 @@ private fun Confirm(request: Request, state: UiState, onClose: () -> Unit, onSta
                             }
                         }
                     }
-                } else Text(t("Se guarda en: ", "Saved in: ") + if (video) t("la carpeta de videos, una por artista", "the videos folder, one per artist") else usualPlace(state), style = MaterialTheme.typography.bodySmall)
+                } else Text(t("Se guarda en: ", "Saved in: ") + if (video) state.videoIn else usualPlace(state), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { TextButton(onClick = {

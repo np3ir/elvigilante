@@ -69,6 +69,7 @@ data class UiState(
     val code: String? = null,  // once the browser is open: what TIDAL asks for, or nothing
     val spanish: Boolean = true,  // here too, so the notification changes with it
     val saveIn: String = Saving.DEFAULT, val folders: String = "", val names: String = "",
+    val videoIn: String = "", val videoChosen: Boolean = false, val videoFolders: String = "", val videoNames: String = "",
 ) {
     /** The one being downloaded or, in a pause, the next one. The newest request comes first. */
     val current get() = requests.firstOrNull { it.state == "working" }
@@ -99,7 +100,8 @@ object Engine {
         bridge.callAttr("prepare", zip.path, app.filesDir.path)
         Loaded(bridge, py.getModule("worker"),
             py.getModule("store").callAttr("Store", File(app.filesDir, "queue.db").path),
-            py.getModule("naming").apply { callAttr("choose", Saving.folders(app), Saving.names(app)) })
+            py.getModule("naming").apply { callAttr("choose", Saving.folders(app), Saving.names(app))
+                callAttr("choose_videos", Saving.videoFolders(app), Saving.videoNames(app)) })
     }
 
     @Synchronized
@@ -139,7 +141,9 @@ object Engine {
     }
 
     private fun showSaving() =
-        mutable.update { it.copy(saveIn = Saving.label(app), folders = Saving.folders(app), names = Saving.names(app)) }
+        mutable.update { it.copy(saveIn = Saving.label(app), folders = Saving.folders(app), names = Saving.names(app),
+            videoIn = MusicFolder(app).videoFolder(), videoChosen = Saving.videoTree(app) != null,
+            videoFolders = Saving.videoFolders(app), videoNames = Saving.videoNames(app)) }
 
     /** Null goes back to the usual folder. It counts from the next song on, and wakes a queue that waits for a folder. */
     fun saveIn(tree: Uri?) = act(resume = true) {
@@ -151,6 +155,18 @@ object Engine {
         Saving.setNaming(app, folders, names)
         showSaving()
         act(resume = false) { python.naming.callAttr("choose", Saving.folders(app), Saving.names(app)) }
+    }
+
+    /** Null: videos go back to their place next to the songs. */
+    fun saveVideosIn(tree: Uri?) = act(resume = true) {
+        say(if (Saving.setTree(app, tree, "video_tree")) "" else both("Elige una carpeta del teléfono o de su tarjeta SD", "Choose a folder of the phone or its SD card"))
+        showSaving()
+    }
+
+    fun setVideoNaming(folders: String, names: String) {
+        Saving.setVideoNaming(app, folders, names)
+        showSaving()
+        act(resume = false) { python.naming.callAttr("choose_videos", Saving.videoFolders(app), Saving.videoNames(app)) }
     }
 
     fun setPause(pause: Pause?) = mutable.update { it.copy(pause = pause) }
@@ -289,6 +305,7 @@ class Phone(private val music: MusicFolder, private val stop: () -> Boolean) {
     fun publish(path: String, folder: String, name: String) = music.publish(path, folder, name)
     fun publishVideo(path: String, folder: String, name: String) = music.publishVideo(path, folder, name)
     fun videoFolder() = music.videoFolder()
+    fun videoTrouble() = music.videoTrouble()
     fun remux(from: String, to: String) = com.elvigilante.orpheus.remux(from, to)
     fun exists(uri: String) = music.exists(uri)
     fun album(uri: String) = music.album(uri)

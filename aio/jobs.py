@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 QUALITIES = {'best', 'max', 'hires', '24', 'hifi', 'lossless', '16'}
+VIDEOS = 'video'       # TIDAL videos: `orpheus videos` instead of abq
 CANCEL_WAIT = 60       # seconds abq has to deliver the finished songs before it is killed
 RESULT_MARKS = ('To download:', '✔', '⚠', '•', 'Done.')
 
@@ -41,8 +42,8 @@ def _default_recover(staging_dir, final_root, config_dir, **kw):
 
 class JobQueue:
     def __init__(self, abq_cmd, music_dir, log_dir, stage_dir, config_dir,
-                 recover=_default_recover, prepare_cmd=None, services=None):
-        self.abq_cmd = list(abq_cmd)
+                 recover=_default_recover, prepare_cmd=None, services=None, videos_cmd=('orpheus',)):
+        self.abq_cmd, self.videos_cmd = list(abq_cmd), list(videos_cmd)
         self.music_dir, self.log_dir = Path(music_dir), Path(log_dir)
         self.stage_dir, self.config_dir = Path(stage_dir), Path(config_dir)
         self.services = services          # callable -> comma list or None (Task 5)
@@ -59,7 +60,7 @@ class JobQueue:
     # -- public ---------------------------------------------------------------
     def submit(self, url: str, quality: str) -> str:
         url = check_url(url)
-        if quality not in QUALITIES:
+        if quality not in QUALITIES and quality != VIDEOS:
             raise ValueError('unknown quality')
         job = Job(uuid.uuid4().hex[:12], url, quality)
         with self._cv:
@@ -154,8 +155,11 @@ class JobQueue:
                 f.write(f'recover failed: {e}\n')
 
     def _run(self, job: Job):
+        videos = job.quality == VIDEOS
         cmd = [*self.abq_cmd, job.url, '-q', job.quality, '--stage-dir', str(self.stage_dir)]
-        services = self.services() if self.services else None
+        if videos:
+            cmd = [*self.videos_cmd, 'videos', job.url]
+        services = self.services() if self.services and not videos else None
         if services:
             cmd += ['--services', services]
         with self._cv:
@@ -179,7 +183,7 @@ class JobQueue:
                         continue
                     job.progress = line
                     job._tail.append(line)
-                    if line.startswith(RESULT_MARKS):
+                    if line.startswith('[' if videos else RESULT_MARKS):
                         results.append(line)
                 code = proc.wait()
         except OSError as e:
