@@ -1,3 +1,6 @@
+# From tiddl-elvigilante (tiddl/core/utils/strings.py), a fork of tiddl by oskvr37
+# https://github.com/np3ir/tiddl-elvigilante -- https://github.com/oskvr37/tiddl
+# MIT License, Copyright (c) 2024 tiddl contributors. Full text: LICENSES/tiddl-MIT.txt
 from __future__ import annotations
 import re
 import sys

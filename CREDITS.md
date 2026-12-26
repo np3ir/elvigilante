@@ -18,6 +18,17 @@ que publicaron otras personas. El mérito de la base es de ellas.
 | Spotify | bascurtiz | [bascurtiz/orpheusdl-spotify](https://github.com/bascurtiz/orpheusdl-spotify) |
 | Apple Music | módulo de np3ir, que descarga con gamdl (glomatico) | [glomatico/gamdl](https://github.com/glomatico/gamdl) |
 
+### tiddl
+
+[tiddl](https://github.com/oskvr37/tiddl), de **oskvr37**, y su versión [tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante)
+(np3ir). Licencia [MIT](LICENSES/tiddl-MIT.txt) en tiddl-elvigilante; el tiddl original se publica hoy con Apache-2.0.
+
+| Qué viene de tiddl | Dónde está |
+|---|---|
+| **Código copiado:** limpieza de nombres de archivos y carpetas, letra inicial y artistas sin repetir | `utils/strings.py` |
+| El formato de nombres y carpetas de la música y los videos | `utils/utils.py`, `utils/tidal_videos.py` |
+| La forma de frenar las peticiones para que TIDAL no bloquee la cuenta | `modules/tidal/tidal_api.py`, `utils/rate_limit.py` |
+
 ### Código incluido o adaptado de otros proyectos
 
 | Qué | De quién | Licencia |
@@ -27,7 +38,6 @@ que publicaron otras personas. El mérito de la base es de ellas.
 | `modules/spotify/librespot/core.py` | kokarare1212, [librespot-python](https://github.com/kokarare1212/librespot-python) | [Apache-2.0](LICENSES/librespot-python-Apache-2.0.txt) |
 | `modules/tidal/mqa_identifier_python/` | Dniel97, [MQA-identifier-python](https://github.com/Dniel97/MQA-identifier-python), a partir de [MQA_identifier](https://github.com/purpl3F0x/MQA_identifier) (purpl3F0x) y [mqaid](https://github.com/redsudo/mqaid) (redsudo) | sin licencia; Apache-2.0; MIT |
 | Apple Music en Android: gamdl 5.0 compilado para el teléfono | glomatico, [gamdl](https://github.com/glomatico/gamdl) | [MIT](LICENSES/gamdl-MIT.txt) |
-| Nombres de archivos, videos y límites de velocidad de TIDAL: el modo de hacerlo | [tiddl](https://github.com/oskvr37/tiddl) (oskvr37) y su versión [tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante) | MIT (tiddl-elvigilante) |
 
 ### Bibliotecas y herramientas
 
@@ -77,6 +87,17 @@ other people published. The credit for the foundation is theirs.
 | Spotify | bascurtiz | [bascurtiz/orpheusdl-spotify](https://github.com/bascurtiz/orpheusdl-spotify) |
 | Apple Music | module by np3ir, downloading with gamdl (glomatico) | [glomatico/gamdl](https://github.com/glomatico/gamdl) |
 
+### tiddl
+
+[tiddl](https://github.com/oskvr37/tiddl), by **oskvr37**, and its version [tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante)
+(np3ir). [MIT](LICENSES/tiddl-MIT.txt) license in tiddl-elvigilante; the original tiddl is published today under Apache-2.0.
+
+| What comes from tiddl | Where it is |
+|---|---|
+| **Copied code:** cleaning of file and folder names, initial letter, artists without repeats | `utils/strings.py` |
+| The format of names and folders for music and videos | `utils/utils.py`, `utils/tidal_videos.py` |
+| The way requests are slowed down so TIDAL does not block the account | `modules/tidal/tidal_api.py`, `utils/rate_limit.py` |
+
 ### Code included or adapted from other projects
 
 | What | By | License |
@@ -86,7 +107,6 @@ other people published. The credit for the foundation is theirs.
 | `modules/spotify/librespot/core.py` | kokarare1212, [librespot-python](https://github.com/kokarare1212/librespot-python) | [Apache-2.0](LICENSES/librespot-python-Apache-2.0.txt) |
 | `modules/tidal/mqa_identifier_python/` | Dniel97, [MQA-identifier-python](https://github.com/Dniel97/MQA-identifier-python), based on [MQA_identifier](https://github.com/purpl3F0x/MQA_identifier) (purpl3F0x) and [mqaid](https://github.com/redsudo/mqaid) (redsudo) | no license; Apache-2.0; MIT |
 | Apple Music on Android: gamdl 5.0 built for the phone | glomatico, [gamdl](https://github.com/glomatico/gamdl) | [MIT](LICENSES/gamdl-MIT.txt) |
-| File names, videos and TIDAL rate limits: the way they are done | [tiddl](https://github.com/oskvr37/tiddl) (oskvr37) and its version [tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante) | MIT (tiddl-elvigilante) |
 
 ### Libraries and tools
 
