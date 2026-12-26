@@ -33,6 +33,8 @@ La app no está en Google Play. En algunos países Google puede añadir pasos o 
 3. Elige **Mejor calidad** o **CD** y toca **Bajar**.
 4. Si es un artista o una playlist, el pedido dice **Toca para confirmar**: revísalo y empieza.
 
+<img src="tutorial/android-inicio.png" alt="Pantalla principal de la app" width="300">
+
 ### Videos (solo TIDAL)
 - **Solo videos:** elige **Videos** y pega el enlace de un artista o una playlist. El enlace de un video se baja sin elegir nada.
 - **Música y videos juntos:** en **Cambiar → Dónde y cómo guardar**, marca **Con enlaces de artista, bajar también
@@ -41,6 +43,8 @@ La app no está en Google Play. En algunos países Google puede añadir pasos o 
 ### Dónde quedan
 La música en `Music/OrpheusDL` y los videos en `Movies/OrpheusDL`. En **Dónde y cómo guardar** cambias la
 carpeta, el orden de las carpetas y el nombre de los archivos.
+
+<img src="tutorial/android-guardar.png" alt="Dónde y cómo guardar: música" width="300"> <img src="tutorial/android-videos.png" alt="Dónde y cómo guardar: videos, con la casilla marcada" width="300">
 
 **Actualizar:** instala el `.apk` nuevo encima. Tus cuentas y tu música se quedan.
 
