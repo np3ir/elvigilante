@@ -1,6 +1,6 @@
 # applemusic — Apple Music (ALAC → FLAC) for OrpheusDL
 
-Local module (not part of the OrpheusDL repo: `modules/` is gitignored).
+Part of this repository. See [CREDITS.md](../../CREDITS.md).
 
 - Login: **gamdl 5**, installed in the same Python environment, keeps the Apple
   Account login in its own file. No Wrapper. Log in once with `gamdl auth`.

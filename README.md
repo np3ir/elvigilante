@@ -32,6 +32,8 @@ There are **three versions** of the same program. All of them are in the [latest
 
 First time? Follow the **[step-by-step tutorial](docs/TUTORIAL.md#english)**.
 
+This program improves and integrates many people's work: **[credits](CREDITS.md#english)**.
+
 | Version | Who it is for | How to install it |
 |---|---|---|
 | **Windows (original)** | You use the terminal and want every option | [Step by step, just below](#1-install-on-windows-step-by-step) |
@@ -156,6 +158,8 @@ The services (Qobuz, Tidal, Deezer, Spotify and Apple Music) now come with the c
 Hay **tres versiones** del mismo programa. Todas están en la [última versión publicada](https://github.com/np3ir/orpheusdl/releases/latest).
 
 ¿Primera vez? Sigue el **[tutorial paso a paso](docs/TUTORIAL.md)**.
+
+Este programa mejora e integra el trabajo de muchas personas: **[créditos](CREDITS.md#español)**.
 
 | Versión | Para quién | Cómo se instala |
 |---|---|---|
@@ -334,9 +338,9 @@ python orpheus.py <url>            # the first run creates config/settings.json
 - `global.artist_best_quality` — `abq` options (`default_quality`, `prefer_order`, …).
 - `modules.<service>.rate_limit_rpm` — per-service request pacing.
 
-### Credits
-Upstream: [bascurtiz/OrpheusDL](https://github.com/bascurtiz/OrpheusDL) and
-[OrfiTeam/OrpheusDL](https://github.com/OrfiTeam/OrpheusDL). For personal, lossless,
-quality-first archival use — respect each platform's terms of service.
+### Créditos · Credits
+Este programa no está escrito desde cero: mejora e integra el trabajo de otros. This program was not written from
+scratch: it improves and integrates other people's work. Todo está en / everything is in **[CREDITS.md](CREDITS.md)**.
+For personal, lossless, quality-first archival use — respect each platform's terms of service.
 
 </details>

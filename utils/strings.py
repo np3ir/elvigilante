@@ -1,3 +1,5 @@
+# Taken from tiddl-elvigilante (core/utils/strings.py): https://github.com/np3ir/tiddl-elvigilante
+# See CREDITS.md.
 from __future__ import annotations
 import re
 import sys
