@@ -38,6 +38,7 @@ private fun kindName(kind: String) = when (kind) {
     "album" -> t("álbum", "album")
     "artist" -> t("artista", "artist")
     "label" -> t("sello", "label")
+    "video" -> "video"
     else -> "playlist"
 }
 
@@ -55,7 +56,9 @@ fun pauseText(pause: Pause?) = when (pause?.why) {
     null -> null
 }
 
-fun progressText(request: Request) = buildList {
+fun progressText(request: Request) = if (request.quality == "video") "${request.jobsDone}/${request.jobsTotal} videos" +
+    (if (request.jobsTotal > 1 && request.current.isNotEmpty()) " · ${request.current}" else "")
+else buildList {
     if (request.comparing) add(t("Comparando tus servicios. Puede tardar unos minutos", "Comparing your services. It may take a few minutes"))
     if (request.songBySong) add(t("${request.jobsDone}/${request.jobsTotal} canciones", "${request.jobsDone}/${request.jobsTotal} songs"))
     else if (request.jobsTotal > 1) add(t("${request.jobsDone}/${request.jobsTotal} álbumes", "${request.jobsDone}/${request.jobsTotal} albums"))
@@ -65,6 +68,8 @@ fun progressText(request: Request) = buildList {
 
 private fun songs(count: Int) = if (count == 1) t("1 canción", "1 song") else t("$count canciones", "$count songs")
 
+private fun videos(count: Int) = if (count == 1) "1 video" else "$count videos"
+
 /** Which services gave the songs. */
 private fun sourcesText(request: Request) = t("Desde ", "From ") +
     request.sources.entries.joinToString(" · ") { (service, count) -> "${titleOf(service)} ($count)" }
@@ -72,6 +77,13 @@ private fun sourcesText(request: Request) = t("Desde ", "From ") +
 private fun stateText(request: Request, state: UiState): String {
     val failed = if (request.tracksFailed > 0) t(" · fallaron ${request.tracksFailed}", " · ${request.tracksFailed} failed") else ""
     val skipped = if (request.jobsSkipped > 0) t(" · ${request.jobsSkipped} álbumes de otros artistas no se bajaron", " · ${request.jobsSkipped} albums by other artists not downloaded") else ""
+    if (request.quality == "video") when (request.state) {
+        "cancelled" -> return t("Cancelada · ${videos(request.tracksReady)} guardados", "Cancelled · ${videos(request.tracksReady)} saved")
+        "done", "done_with_failures" -> return (if (request.tracksReady == 0) t("No bajó ninguno", "None downloaded")
+            else if (request.tracksNew == 0) t("Ya estaba", "Already there")
+            else t("Listo · ${videos(request.tracksReady)}", "Done · ${videos(request.tracksReady)}")) +
+            if (request.state == "done_with_failures") failed + t(" · toca para ver", " · tap to see") else ""
+    }
     return when (request.state) {
         "needs_ok" -> t("Toca para confirmar", "Tap to confirm")
         "waiting" -> if (request.songBySong || state.accounts[request.service] != Account.EXPIRED) t("En espera", "Waiting")
@@ -167,7 +179,7 @@ private fun Home(shared: String?, onSharedTaken: () -> Unit) {
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((value, name) in listOf("hifi" to t("Mejor calidad", "Best quality"), "lossless" to "CD")) {
+                    for ((value, name) in listOf("hifi" to t("Mejor calidad", "Best quality"), "lossless" to "CD", "video" to "Videos")) {
                         FilterChip(quality == value, onClick = {
                             quality = value
                             memory.edit().putString("quality", value).apply()
@@ -180,7 +192,8 @@ private fun Home(shared: String?, onSharedTaken: () -> Unit) {
                 }
             }
             item {
-                Text(if (quality == "hifi") t("Busca en todos tus servicios y baja de donde esté mejor. Ocupa más espacio.", "Looks in all your services and downloads from the best one. It takes more space.")
+                Text(if (quality == "video") t("Videos de TIDAL: de un video, de un artista o de una playlist. Ocupan mucho.", "TIDAL videos: of a video, an artist or a playlist. They take a lot of space.")
+                    else if (quality == "hifi") t("Busca en todos tus servicios y baja de donde esté mejor. Ocupa más espacio.", "Looks in all your services and downloads from the best one. It takes more space.")
                     else t("Calidad CD: ocupa menos espacio.", "CD quality: it takes less space."), style = MaterialTheme.typography.bodySmall)
             }
             item {
@@ -420,7 +433,7 @@ private fun Row(request: Request, state: UiState, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(request.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOf(request.artist, titleOf(request.service), kindName(request.kind), if (request.quality == "hifi") t("Mejor calidad", "Best quality") else "CD")
+            Text(listOf(request.artist, titleOf(request.service), kindName(request.kind), when (request.quality) { "hifi" -> t("Mejor calidad", "Best quality"); "video" -> "Video"; else -> "CD" })
                 .filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             Text(stateText(request, state), maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (request.sources.isNotEmpty()) Text(sourcesText(request), style = MaterialTheme.typography.bodySmall)
@@ -438,13 +451,14 @@ private fun Confirm(request: Request, state: UiState, onClose: () -> Unit, onSta
     val context = LocalContext.current
     val memory = remember { context.getSharedPreferences("screen", Context.MODE_PRIVATE) }
     var inFolder by rememberSaveable(request.id) { mutableStateOf(memory.getBoolean("in_folder", true)) }
-    val playlist = request.kind == "playlist"
+    val video = request.quality == "video"
+    val playlist = request.kind == "playlist" && !video
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("${request.title} (${kindName(request.kind)})") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val amount = if (playlist || request.comparing) songs(request.songs) + if (request.comparing) t(" en ", " on ") + titleOf(request.service) else "" else t("${request.jobsTotal} álbumes", "${request.jobsTotal} albums")
+                val amount = if (video) videos(request.songs) else if (playlist || request.comparing) songs(request.songs) + if (request.comparing) t(" en ", " on ") + titleOf(request.service) else "" else t("${request.jobsTotal} álbumes", "${request.jobsTotal} albums")
                 Text("$amount · " + t("unos", "about") + " ${size(request.bytes)}")
                 if (request.listed < request.total && (!playlist || request.songBySong))
                     Text(t("${titleOf(request.service)} dice que hay ${request.total} y solo entregó ${request.listed}.", "${titleOf(request.service)} says there are ${request.total} but listed only ${request.listed}."))
@@ -470,7 +484,7 @@ private fun Confirm(request: Request, state: UiState, onClose: () -> Unit, onSta
                             }
                         }
                     }
-                } else Text(t("Se guarda en: ", "Saved in: ") + usualPlace(state), style = MaterialTheme.typography.bodySmall)
+                } else Text(t("Se guarda en: ", "Saved in: ") + if (video) t("la carpeta de videos, una por artista", "the videos folder, one per artist") else usualPlace(state), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { TextButton(onClick = {

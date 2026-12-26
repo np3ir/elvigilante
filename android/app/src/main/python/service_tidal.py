@@ -22,7 +22,7 @@ def parse(host, parts, _query=''):
         return None
     # An album link may go on with one of its songs: the last pair is what was shared.
     for kind, media_id in reversed(list(zip(parts, parts[1:]))):
-        if kind in KINDS and re.fullmatch(r'[0-9a-fA-F-]{36}' if kind == 'playlist' else r'\d+', media_id):
+        if kind in (*KINDS, 'video') and re.fullmatch(r'[0-9a-fA-F-]{36}' if kind == 'playlist' else r'\d+', media_id):
             return kind, media_id
     return None
 

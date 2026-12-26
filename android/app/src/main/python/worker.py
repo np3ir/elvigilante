@@ -15,6 +15,7 @@ import catalog
 import matching
 import naming
 import spotify
+import videos
 from bridge import both
 from naming import clean
 
@@ -37,6 +38,8 @@ class _Cancelled(BaseException):
 def add(store, text, quality):
     try:
         name, kind, media_id = catalog.parse(text)
+        if quality == videos.QUALITY or kind == 'video':
+            return _add_videos(store, name, kind, media_id)
         services = _signed_in()
         several = len(services) > 1 or 'applemusic' in (name, *services)  # Apple always goes song by song
         if name == 'spotify':
@@ -78,6 +81,69 @@ def add(store, text, quality):
     return json.dumps({'request': request})
 
 
+def _add_videos(store, name, kind, media_id):
+    """Only TIDAL has them. One job per video."""
+    if name != 'tidal':
+        raise ValueError(both('Los videos solo se bajan de TIDAL: usa un enlace de TIDAL',
+                              'Videos only come from TIDAL: use a TIDAL link'))
+    if kind not in videos.KINDS:
+        raise ValueError(videos.none_here())
+    title, artist, rows = catalog._reading(name, lambda service: videos.listed(service.module().session, kind, media_id))
+    jobs = [{'kind': 'video', 'id': str(row['id']), 'title': videos.title_of(row), 'artist': videos.artist_of(row),
+             'artist_filter': None, 'place': 'library'} for row in rows]
+    if not jobs:
+        raise ValueError(both(f'TIDAL no tiene videos en {title}', f'TIDAL has no videos in {title}'))
+    info = {'artist': artist, 'songs': len(jobs), 'listed': len(jobs), 'total': len(jobs),
+            'bytes': sum(row.get('duration') or 0 for row in rows) * videos.BYTES_PER_SECOND}
+    request = store.add_request(name, kind, media_id, title, videos.QUALITY, jobs, kind != 'video', info)
+    return json.dumps({'request': request})
+
+
+def _video(store, host, job):
+    store.forget_failure(job['id'], job['media_id'])
+    title = job['title']
+
+    def result(status, reason=''):
+        store.track_result(job['id'], job['media_id'], title, status, reason)
+        return ('failed' if status == 'failed' else 'done'), reason
+
+    have = store.find_file('tidal', job['media_id'], videos.QUALITY)
+    if have and host.exists(have['uri']):
+        return result('exists')
+    service = bridge.service('tidal')
+    if not service.has_session():
+        raise _Pause('auth')
+    folder = bridge.downloads()  # anything here is a leftover
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
+    if shutil.disk_usage(folder).free < _ROOM:
+        raise _Pause('space')
+    pieces, whole = os.path.join(folder, 'video.ts'), os.path.join(folder, 'video.mp4')
+    try:
+        videos.download(service.module().session, job['media_id'], pieces, lambda: _check(store, host, job))
+        # A phone that cannot make the .mp4 keeps the .ts, which players also open.
+        path, extension = (whole, '.mp4') if host.remux(pieces, whole) else (pieces, '.ts')
+        artist = clean(job['artist'])
+        try:
+            uri = str(host.publishVideo(path, artist, clean(f"{job['artist']} - {title}", 200) + extension))
+        except Exception:
+            if host.trouble():
+                raise _Pause(host.trouble()) from None
+            raise
+    except bridge.NotReady as e:
+        raise _Pause(e.why) from None
+    except Exception as e:
+        state = service.check_session()
+        if state != 'ok':
+            raise _Pause(state) from None
+        return result('failed', _text(e))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    store.save_file('tidal', job['media_id'], videos.QUALITY, '', videos.QUALITY, uri, title)
+    store.saved_in(job['request_id'], f'{host.videoFolder()}/{artist}')
+    return result('ready')
+
+
 def _add_songs(store, service, listing, quality):
     """A link of `service` where each song comes from whoever has it best: one job per song."""
     kind, media_id, songs = listing['kind'], listing['id'], listing['songs']
@@ -100,7 +166,7 @@ def _playlist_folder(title):
 def start(store, request, place):
     """`place` is 'library' or 'folder'; it only matters for a playlist."""
     row = next(iter(store.snapshot(request)), None)
-    if row and row['kind'] == 'playlist':
+    if row and row['kind'] == 'playlist' and row['quality'] != videos.QUALITY:
         store.set_place(request, 'library' if place == 'library' else f"playlist:{row['media_id']}")
     store.start_request(request)
 
@@ -108,7 +174,7 @@ def start(store, request, place):
 def view(store):
     requests = store.snapshot()
     for one in requests:
-        one['folder'] = _playlist_folder(one['title']) if one['kind'] == 'playlist' else ''
+        one['folder'] = _playlist_folder(one['title']) if one['kind'] == 'playlist' and one['quality'] != videos.QUALITY else ''
     return json.dumps({'requests': requests, 'free': shutil.disk_usage(os.path.dirname(bridge.downloads())).free,
                        'accounts': _accounts()}, ensure_ascii=False)
 
@@ -141,7 +207,7 @@ def work(store, host):
             return trouble
         host.changed()
         try:
-            status, reason = (_several if job['song'] else _do)(store, host, job)
+            status, reason = (_video if job['kind'] == 'video' else _several if job['song'] else _do)(store, host, job)
         except _Pause as pause:
             store.job_back_to_queue(job['id'])
             if pause.why in ('stopped', 'space', 'folder'):

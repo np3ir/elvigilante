@@ -78,7 +78,7 @@ def test_short_link_that_never_ends(monkeypatch):
     assert len(asked) == 5
 
 
-@pytest.mark.parametrize('link', ['https://www.deezer.com/show/1', 'https://www.deezer.com/en/label/1', 'https://tidal.com/video/1', 'https://tidal.com/browse/label/1', 'https://tidal.com.example.org/album/1',
+@pytest.mark.parametrize('link', ['https://www.deezer.com/show/1', 'https://www.deezer.com/en/label/1', 'https://tidal.com/browse/label/1', 'https://tidal.com.example.org/album/1',
                                   'https://tidal.com/browse/playlist/1', 'https://tidal.com/browse/mix/01ab'])
 def test_unsupported_link_says_what_works(link):
     with pytest.raises(ValueError, match='Los sellos, solo de Qobuz'):

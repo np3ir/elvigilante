@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import java.io.File
 
+private const val VIDEOS = "Movies/OrpheusDL"
 private const val ROOM = 1_000_000_000L  // stop before a card is completely full, as with the phone
 
 /** Where songs end up: the phone's Music folder, through MediaStore, or the folder the owner chose. */
@@ -25,7 +26,16 @@ class MusicFolder(private val context: Context) {
     }
 
     fun publish(path: String, folder: String, name: String): String = Saving.tree(context)
-        ?.let { publishIn(it, File(path), folder.removePrefix(Saving.DEFAULT).trim('/'), name) } ?: publishInMusic(path, folder, name)
+        ?.let { publishIn(it, File(path), folder.removePrefix(Saving.DEFAULT).trim('/'), name) } ?: publishInPhone(path, folder, name, "audio/flac",
+            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY))
+
+    /** Videos go to their own place: Android does not take them in Music. */
+    fun videoFolder() = if (Saving.tree(context) == null) VIDEOS else Saving.label(context) + "/Videos"
+
+    fun publishVideo(path: String, folder: String, name: String): String = Saving.tree(context)
+        ?.let { publishIn(it, File(path), "Videos/$folder", name) }
+        ?: publishInPhone(path, "$VIDEOS/$folder", name, if (name.endsWith(".mp4")) "video/mp4" else "video/mp2t",
+            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY))
 
     /** A folder as the owner knows it: the chosen one instead of the usual one. */
     fun shown(folder: String) = Saving.label(context) + folder.removePrefix(Saving.DEFAULT)
@@ -71,15 +81,14 @@ class MusicFolder(private val context: Context) {
         MediaScannerConnection.scanFile(context, arrayOf(Saving.file(DocumentsContract.getDocumentId(document)).path), null, null)
 
     /** The file stays invisible to players (IS_PENDING) until it is complete. */
-    private fun publishInMusic(path: String, folder: String, name: String): String {
+    private fun publishInPhone(path: String, folder: String, name: String, mime: String, collection: Uri): String {
         val file = File(path)
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, "audio/flac")
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
             put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = checkNotNull(resolver.insert(collection, values)) {
             both("Android no dejó crear el archivo", "Android did not allow creating the file") }
         try {

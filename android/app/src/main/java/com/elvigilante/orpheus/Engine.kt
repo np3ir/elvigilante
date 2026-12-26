@@ -287,6 +287,9 @@ object Engine {
 class Phone(private val music: MusicFolder, private val stop: () -> Boolean) {
     fun stopping() = stop()
     fun publish(path: String, folder: String, name: String) = music.publish(path, folder, name)
+    fun publishVideo(path: String, folder: String, name: String) = music.publishVideo(path, folder, name)
+    fun videoFolder() = music.videoFolder()
+    fun remux(from: String, to: String) = com.elvigilante.orpheus.remux(from, to)
     fun exists(uri: String) = music.exists(uri)
     fun album(uri: String) = music.album(uri)
     fun delete(uri: String) = music.delete(uri)
