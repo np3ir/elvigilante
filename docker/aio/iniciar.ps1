@@ -44,8 +44,18 @@ function ConvertTo-Share([string]$Path) {
 
 function Test-SmbText([string]$Text) { -not $Text.Contains(',') }   # a comma ends a mount option
 
+function Get-LanAddress([string]$Name) {
+  # asks the home network itself, so a VPN name server (Tailscale...) does not answer first
+  (Resolve-DnsName -Name $Name -LlmnrNetbiosOnly -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -match '^\d+\.\d+\.\d+\.\d+$' -and $_.IPAddress -notmatch '^169\.254\.' } |
+    Select-Object -First 1).IPAddress
+}
+
 function Get-Address([string]$Name) {
   # Docker's little Linux does not know Windows computer names: give it the number.
+  if ($Name -match '^\d+\.\d+\.\d+\.\d+$') { return $Name }
+  $ip = Get-LanAddress $Name
+  if ($ip) { return $ip }
   try {
     $ip = [Net.Dns]::GetHostAddresses($Name) | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1
     if ($ip) { return $ip.ToString() }

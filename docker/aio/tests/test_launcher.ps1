@@ -50,6 +50,9 @@ Set-EnvValue $tmp 'SMB_PASSWORD' $null
 if ($lines.Count -eq 2 -and $lines -contains "SMB_PASSWORD='p`$ a\'b'" -and (Get-EnvValue $tmp 'SMB_HOST') -eq 'Servidor' -and
     -not (Get-EnvValue $tmp 'SMB_PASSWORD')) { Ok '.env lines are replaced and removed' } else { Bad "env: $($lines -join ' | ')" }
 Remove-Item -Recurse -Force $tmp
+function Get-LanAddress([string]$Name) { if ($Name -eq 'casa') { '192.168.0.104' } }
+if ((Get-Address 'casa') -eq '192.168.0.104' -and (Get-Address 'localhost') -eq '127.0.0.1' -and (Get-Address '10.1.2.3') -eq '10.1.2.3') {
+  Ok 'the home network address comes first' } else { Bad "address: $(Get-Address 'casa') $(Get-Address 'localhost')" }
 
 # --- 2: Docker missing -----------------------------------------------------
 $bat = Join-Path $here 'Iniciar.bat'
