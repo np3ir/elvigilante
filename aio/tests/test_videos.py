@@ -1,10 +1,13 @@
 import json
 import sys
 import time
+from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from aio import naming
+from aio.app import create_app
 from aio.jobs import JobQueue
 
 O = {'Host': 'localhost:8765', 'Origin': 'http://localhost:8765'}
@@ -51,3 +54,42 @@ def test_a_video_job_runs_orpheus_videos(tmp_path):
         time.sleep(0.1)
     queue.close()
     assert (job.state, job.summary) == ('done', '[1/1] videos https://tidal.com/artist/1')
+
+
+def start(dirs, videos, saved):
+    """Start the page with settings that already hold `saved` as the videos folder."""
+    data, music = dirs
+    path = data / 'config' / 'settings.json'
+    path.write_text(json.dumps({'global': {'general': {'video_download_path': str(saved)}}}), encoding='utf-8')
+    app = create_app(data_dir=data, music_dir=music, abq_cmd=[sys.executable, '-c', 'pass'],
+                     videos_dir=videos, recover=lambda *a, **k: None)
+    read = lambda: json.loads(path.read_text(encoding='utf-8'))['global']['general']['video_download_path']
+    return TestClient(app, base_url='http://localhost:8765'), read
+
+
+def test_own_videos_folder_is_the_default(dirs, tmp_path):
+    client, read = start(dirs, tmp_path / 'videos', '')
+    with client:
+        assert read() == str(tmp_path / 'videos')
+
+
+def test_videos_folder_is_inside_the_own_one(dirs, tmp_path):
+    videos = tmp_path / 'videos'
+    client, read = start(dirs, videos, videos / 'Old')
+    with client as c:
+        assert read() == str(videos / 'Old')
+        assert 'value="Old"' in c.get('/ajustes?lang=en', headers=O).text
+        assert save(c, 'Clips').status_code == 200 and read() == str(videos / 'Clips')
+        assert save(c, '').status_code == 200 and read() == str(videos)
+
+
+def test_without_own_folder_a_path_into_it_is_cleared(dirs):
+    client, read = start(dirs, None, Path('/videos') / 'Clips')
+    with client:
+        assert read() == ''
+
+
+def test_without_own_folder_nothing_changes(dirs):
+    client, read = start(dirs, None, dirs[1] / 'Clips')
+    with client:
+        assert read() == str(dirs[1] / 'Clips')

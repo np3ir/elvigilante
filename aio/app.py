@@ -52,9 +52,10 @@ def _job_out(job):
 
 
 def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd: list[str] = ('orpheus',),
-               **queue_kwargs) -> FastAPI:
+               videos_dir: Path | None = None, **queue_kwargs) -> FastAPI:
     data_dir, music_dir = Path(data_dir), Path(music_dir)
     config_dir = data_dir / 'config'
+    videos_root = Path(videos_dir or music_dir)   # where the videos folder lives
 
     @asynccontextmanager
     async def lifespan(app):
@@ -80,6 +81,20 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             return (settingsfile.read(settings_path).get('global') or {}).get(section) or {}
         except (OSError, ValueError):
             return {}
+
+    def place_videos():
+        """The videos folder follows the mounts: into its own one when there is one, back out when not."""
+        saved = settings_of('general').get('video_download_path') or ''
+        if videos_dir:
+            wanted = saved if saved and Path(saved).is_relative_to(videos_root) else str(videos_root)
+        else:
+            wanted = '' if saved and Path(saved).is_relative_to('/videos') else saved
+        if wanted != saved:
+            settingsfile.update(settings_path, lambda s: s.setdefault('global', {}).setdefault('general', {})
+                                .update(video_download_path=wanted))
+
+    if settings_path.exists():
+        place_videos()
 
     def abq_settings() -> dict:
         return settings_of('artist_best_quality')
@@ -122,8 +137,9 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         folders, names = naming.split(settings_of('formatting').get(naming.SETTING))
         v_folders, v_names = naming.video_split(settings_of('formatting').get(naming.VIDEO_SETTING))
         chosen = settings_of('general').get('video_download_path') or ''
-        inside = Path(chosen).relative_to(music_dir).as_posix() if chosen and Path(chosen).is_relative_to(music_dir) else ''
-        return render(request, 'ajustes', naming=naming, video_folder=inside, video_groups=[
+        inside = Path(chosen).relative_to(videos_root).as_posix() if chosen and Path(chosen).is_relative_to(videos_root) else ''
+        inside = '' if inside == '.' else inside
+        return render(request, 'ajustes', naming=naming, video_folder=inside, own_videos=bool(videos_dir), video_groups=[
             ('folders', tidal_videos.FOLDERS, v_folders, naming.VIDEO_FOLDER_PIECES),
             ('names', tidal_videos.NAMES, v_names, tidal_videos.PIECES)], groups=[
             ('folders', naming.FOLDERS, folders, naming.FOLDER_PIECES), ('names', naming.NAMES, names, naming.NAME_PIECES)])
@@ -169,7 +185,8 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
 
         def change(s):
             g = s.setdefault('global', {})
-            g.setdefault('general', {})['video_download_path'] = str(music_dir / inside) if inside else ''
+            g.setdefault('general', {})['video_download_path'] = (
+                str(videos_root / inside) if inside else str(videos_root) if videos_dir else '')
             g.setdefault('formatting', {})[naming.VIDEO_SETTING] = template
         settingsfile.update(settings_path, change)
         return {'ok': True}
@@ -268,5 +285,6 @@ def _prepare_cmd(music_dir: Path):
 
 def app_from_env() -> FastAPI:
     music = Path(os.environ.get('AIO_MUSIC', '/music'))
+    videos = Path('/videos') if os.environ.get('AIO_VIDEO_DIR') else None
     return create_app(Path(os.environ.get('AIO_DATA', '/data')), music,
-                      os.environ.get('ABQ_CMD', 'abq').split(), prepare_cmd=_prepare_cmd(music))
+                      os.environ.get('ABQ_CMD', 'abq').split(), videos_dir=videos, prepare_cmd=_prepare_cmd(music))
