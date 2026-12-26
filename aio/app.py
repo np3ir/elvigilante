@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from utils import tidal_videos
 
-from . import i18n, naming, settingsfile
+from . import i18n, messages, naming, settingsfile
 from .accounts import Accounts
 from .apple import ALL_SERVICES, Apple
 from .jobs import QUALITIES, JobQueue
@@ -46,9 +46,10 @@ class JobIn(BaseModel):
     quality: str = 'best'
 
 
-def _job_out(job):
+def _job_out(job, request):
+    lang = i18n.pick_lang(request.query_params.get('lang'), request.headers.get('accept-language'))
     return {'id': job.id, 'url': job.url, 'quality': job.quality, 'state': job.state,
-            'progress': job.progress, 'summary': job.summary}
+            'progress': messages.progress(job.progress, lang), 'summary': messages.summary(job.summary, lang)}
 
 
 def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd: list[str] = ('orpheus',),
@@ -213,16 +214,16 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             raise HTTPException(400, str(e))
 
     @app.get('/api/jobs')
-    def jobs():
+    def jobs(request: Request):
         q = app.state.queue
-        return {'preparing': q.preparing, 'jobs': [_job_out(j) for j in q.list()]}
+        return {'preparing': q.preparing, 'jobs': [_job_out(j, request) for j in q.list()]}
 
     @app.get('/api/jobs/{job_id}')
-    def job(job_id: str):
+    def job(job_id: str, request: Request):
         j = app.state.queue.get(job_id)
         if j is None:
             raise HTTPException(404, 'no such job')
-        return _job_out(j)
+        return _job_out(j, request)
 
     @app.post('/api/jobs/{job_id}/cancel')
     def cancel(job_id: str):

@@ -12,15 +12,6 @@ async function api(method, path, body) {
   try { data = await r.json(); } catch (e) {}
   return { ok: r.ok, status: r.status, data };
 }
-// abq's lyrics line, said in the page's language.
-function lyricsText(text) {
-  return (text || '').replace(/\[lyrics\] saved (\d+) synced \(\.lrc\) \+ (\d+) plain \(\.txt\) in .*; (\d+) already there; (\d+) with no lyrics anywhere/g,
-    (line, lrc, txt, had, none) => {
-      const parts = [[+lrc + +txt, T.lyrics_saved], [+had, T.lyrics_had], [+none, T.lyrics_none]]
-        .filter(p => p[0]).map(p => `${p[1]}: ${p[0]}`);
-      return `${T.lyrics_title} — ${parts.join(' · ') || T.lyrics_nothing}`;
-    });
-}
 function say(el, text, kind) { el.textContent = text; el.className = 'msg' + (kind ? ' ' + kind : ''); }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 
@@ -40,7 +31,7 @@ if (page === 'inicio') {
     if (r.ok) { form.url.value = ''; say(msg, ''); refreshJobs(); } else say(msg, T.bad_link, 'bad');
   });
   async function refreshJobs() {
-    const { data } = await api('GET', '/api/jobs');
+    const { data } = await api('GET', `/api/jobs?lang=${document.documentElement.lang}`);
     $('#preparing').hidden = !data.preparing;
     const list = $('#jobs');
     const jobs = (data.jobs || []).slice().reverse();
@@ -48,7 +39,7 @@ if (page === 'inicio') {
     list.replaceChildren(...(jobs.length ? jobs.map(j => {
       const li = el('li', j.state);
       li.append(el('div', 'state', T['st_' + j.state]), el('div', 'url', j.url));
-      const text = lyricsText(j.state === 'running' ? j.progress : j.summary);
+      const text = j.state === 'running' ? j.progress : j.summary;
       if (text) li.append(el('pre', '', text));
       if (j.state === 'cancelled') li.append(el('div', 'small', T.cancelled_note));
       if (j.state === 'queued' || j.state === 'running') {
