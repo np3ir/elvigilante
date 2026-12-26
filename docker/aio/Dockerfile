@@ -33,7 +33,7 @@ COPY docker/aio/make_seed.py docker/aio/settings.house.json /tmp/
 # or uid 1000 could not take its file locks at run time.
 RUN /app/.venv/bin/python /tmp/make_seed.py && rm -rf /app/config && find /tmp -mindepth 1 -delete \
     && ln -s /data/config /app/config && ln -s /data/config/temp /app/temp \
-    && mkdir -p /data/config/temp /music && chown -R 1000:1000 /data /music
+    && mkdir -p /data/config/temp /music /videos && chown -R 1000:1000 /data /music /videos
 USER 1000:1000
 ARG VERSION=dev
 ENV HOME=/data/config PYTHONPATH=/app AIO_VERSION=$VERSION

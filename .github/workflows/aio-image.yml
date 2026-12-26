@@ -105,7 +105,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p out/elvigilante-aio
-          cp docker/aio/compose.yaml docker/aio/Iniciar.bat docker/aio/iniciar.ps1 \
+          cp docker/aio/compose.yaml docker/aio/compose.red.yaml docker/aio/Iniciar.bat docker/aio/iniciar.ps1 \
              docker/aio/iniciar.sh docker/aio/LEEME.txt out/elvigilante-aio/
           chmod +x out/elvigilante-aio/iniciar.sh
           (cd out && zip -qr elvigilante-aio.zip elvigilante-aio)

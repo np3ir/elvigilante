@@ -1,0 +1,15 @@
+# Music in a shared network folder (SMB). Iniciar turns this on by writing to .env:
+#   COMPOSE_PATH_SEPARATOR=,   COMPOSE_FILE=compose.yaml,compose.red.yaml
+#   SMB_ADDR, SMB_PATH (share[/folder]), SMB_USER, SMB_PASSWORD
+# The volume is only the connection: removing it never touches the files on the server.
+services:
+  aio:
+    volumes:
+      - music_share:/music
+volumes:
+  music_share:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: "//${SMB_ADDR:?Set SMB_ADDR in .env}/${SMB_PATH:?Set SMB_PATH in .env}"
+      o: "addr=${SMB_ADDR},username=${SMB_USER},password=${SMB_PASSWORD},uid=1000,gid=1000,iocharset=utf8"

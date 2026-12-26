@@ -14,6 +14,10 @@ services:
     volumes:
       - config:/data/config
       - "${MUSIC_DIR:?Set MUSIC_DIR in .env (Iniciar.bat does it for you)}:/music"
+      # Its own folder for videos (VIDEO_DIR), else the music one.
+      - "${VIDEO_DIR:-${MUSIC_DIR}}:/videos"
+    environment:
+      AIO_VIDEO_DIR: "${VIDEO_DIR:-}"
     cap_drop:
       - ALL
     security_opt:
