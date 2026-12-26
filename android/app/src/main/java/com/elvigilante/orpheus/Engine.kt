@@ -70,6 +70,7 @@ data class UiState(
     val spanish: Boolean = true,  // here too, so the notification changes with it
     val saveIn: String = Saving.DEFAULT, val folders: String = "", val names: String = "",
     val videoIn: String = "", val videoChosen: Boolean = false, val videoFolders: String = "", val videoNames: String = "",
+    val videosWithArtist: Boolean = false,
 ) {
     /** The one being downloaded or, in a pause, the next one. The newest request comes first. */
     val current get() = requests.firstOrNull { it.state == "working" }
@@ -143,7 +144,7 @@ object Engine {
     private fun showSaving() =
         mutable.update { it.copy(saveIn = Saving.label(app), folders = Saving.folders(app), names = Saving.names(app),
             videoIn = MusicFolder(app).videoFolder(), videoChosen = Saving.videoTree(app) != null,
-            videoFolders = Saving.videoFolders(app), videoNames = Saving.videoNames(app)) }
+            videoFolders = Saving.videoFolders(app), videoNames = Saving.videoNames(app), videosWithArtist = Saving.videosWithArtist(app)) }
 
     /** Null goes back to the usual folder. It counts from the next song on, and wakes a queue that waits for a folder. */
     fun saveIn(tree: Uri?) = act(resume = true) {
@@ -167,6 +168,11 @@ object Engine {
         Saving.setVideoNaming(app, folders, names)
         showSaving()
         act(resume = false) { python.naming.callAttr("choose_videos", Saving.videoFolders(app), Saving.videoNames(app)) }
+    }
+
+    fun setVideosWithArtist(on: Boolean) {
+        Saving.setVideosWithArtist(app, on)
+        showSaving()
     }
 
     fun setPause(pause: Pause?) = mutable.update { it.copy(pause = pause) }
@@ -213,8 +219,11 @@ object Engine {
         mutable.update { it.copy(searching = true, message = "") }
         var added: Long? = null
         guarded {
-            val answer = JSONObject(python.worker.callAttr("add", python.store, text, quality).toString())
-            if (answer.has("error")) say(answer.getString("error")) else added = answer.getLong("request")
+            val answer = JSONObject(python.worker.callAttr("add", python.store, text, quality, Saving.videosWithArtist(app)).toString())
+            if (answer.has("error")) say(answer.getString("error")) else {
+                added = answer.getLong("request")
+                if (answer.has("note")) say(answer.getString("note"))
+            }
             readState()
         }
         mutable.update { it.copy(searching = false) }

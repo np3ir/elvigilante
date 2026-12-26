@@ -263,6 +263,10 @@ private fun SavingChoices(state: UiState, onClose: () -> Unit) {
                     "It counts for what you download next. What you have stays where it is. A playlist in its own folder does not use this: it goes inside Playlists, numbered in order."),
                     style = MaterialTheme.typography.bodySmall)
                 Text("Videos", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(state.videosWithArtist, { Engine.setVideosWithArtist(it) })
+                    Text(t("Con enlaces de artista, bajar también sus videos de TIDAL", "With artist links, also download their TIDAL videos"))
+                }
                 Text(t("Lugar", "Place"), style = MaterialTheme.typography.titleSmall)
                 Text(state.videoIn)
                 TextButton(onClick = {

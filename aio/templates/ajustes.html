@@ -14,6 +14,7 @@
     <label class="check"><input type="checkbox" name="service" value="{{ s }}" {% if s not in disabled %}checked{% endif %}> {{ name }}</label>
     {% endfor %}
   </fieldset>
+  <label class="check"><input type="checkbox" name="download_videos" {% if download_videos %}checked{% endif %}> {{ t('artist_videos') }}</label>
   <button type="submit">{{ t('save_settings') }}</button>
   <p class="msg" role="status"></p>
 </form>

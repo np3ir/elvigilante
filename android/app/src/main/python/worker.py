@@ -35,7 +35,7 @@ class _Cancelled(BaseException):
 
 # What the screen asks for
 
-def add(store, text, quality):
+def add(store, text, quality, videos_too=False):
     try:
         name, kind, media_id = catalog.parse(text)
         if quality == videos.QUALITY or kind == 'video':
@@ -78,7 +78,27 @@ def add(store, text, quality):
     info = {k: found[k] for k in ('artist', 'songs', 'listed', 'total', 'bytes')}
     request = store.add_request(name, kind, media_id, found['title'], quality, jobs,
                                 kind in ('artist', 'label', 'playlist'), info)
-    return json.dumps({'request': request})
+    note = _artist_videos(store, name, media_id, found['title']) if videos_too and kind == 'artist' else ''
+    return json.dumps({'request': request, **({'note': note} if note else {})}, ensure_ascii=False)
+
+
+def _artist_videos(store, name, media_id, artist):
+    """A request of their own for the TIDAL videos of an artist link. Says why when there is none."""
+    try:
+        if name != 'tidal':
+            tidal = bridge.service('tidal')
+            if not tidal.has_session():
+                return both('Sin videos: entra en TIDAL', 'No videos: sign in to TIDAL')
+            media_id = videos.same_artist(tidal.module().session, artist)
+            if not media_id:
+                return both(f'Sin videos: TIDAL no tiene un artista claro llamado {artist}',
+                            f'No videos: TIDAL has no clear artist called {artist}')
+        _add_videos(store, 'tidal', 'artist', media_id)
+    except ValueError as e:
+        return str(e)
+    except Exception as e:
+        return both(f'Sin videos ({bridge.error_kind(e)})', f'No videos ({bridge.error_kind(e)})')
+    return ''
 
 
 def _add_videos(store, name, kind, media_id):

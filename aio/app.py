@@ -27,6 +27,7 @@ templates = Jinja2Templates(directory=HERE / 'templates')
 class SettingsIn(BaseModel):
     quality: str = 'best'
     disabled_services: list[str] = []
+    download_videos: bool = False
 
 
 class VideosIn(BaseModel):
@@ -91,7 +92,8 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
                't': texts.__getitem__, 'version': os.environ.get('AIO_VERSION', 'dev'),
                'texts_json': json.dumps(texts, ensure_ascii=False).replace('</', '<\\/'),
                'quality': cfg.get('default_quality', 'best'),
-               'disabled': cfg.get('disabled_services') or [], **extra}
+               'disabled': cfg.get('disabled_services') or [],
+               'download_videos': bool(settings_of('artist_downloading').get('download_videos')), **extra}
         return templates.TemplateResponse(request, page + '.html', ctx)
 
     @app.get('/', response_class=HTMLResponse)
@@ -143,6 +145,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         def change(s):
             cfg = s.setdefault('global', {}).setdefault('artist_best_quality', {})
             cfg['default_quality'], cfg['disabled_services'] = body.quality, off
+            s['global'].setdefault('artist_downloading', {})['download_videos'] = body.download_videos
         settingsfile.update(settings_path, change)
         return {'ok': True}
 

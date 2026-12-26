@@ -154,6 +154,8 @@ class Orpheus:
             },
             "artist_downloading":{
                 "return_credited_albums": True,
+                # An artist link also brings the artist's videos from TIDAL.
+                "download_videos": False,
                 "separate_tracks_skip_downloaded": True,
                 "prefer_highest_quality_edition": True,
                 "merge_same_name_albums": False,
@@ -739,6 +741,8 @@ def orpheus_core_download(orpheus_session: Orpheus, media_to_download, third_par
                     downloader.download_playlist(media_id, extra_kwargs=media.extra_kwargs)
                 elif mediatype is DownloadTypeEnum.artist:
                     downloader.download_artist(media_id, extra_kwargs=media.extra_kwargs)
+                    from utils import tidal_videos
+                    tidal_videos.of_artist(orpheus_session, mainmodule.lower(), media_id)
                 elif mediatype is DownloadTypeEnum.label:
                     downloader.download_label(media_id, extra_kwargs=media.extra_kwargs)
                 else:
