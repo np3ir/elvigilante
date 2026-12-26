@@ -19,7 +19,7 @@ SOURCES = [
 ]
 TARGET = Path(__file__).resolve().parents[1] / 'app/src/main/assets/orpheus.zip'
 # Taken from this same repository, as they are now.
-LOCAL = ('utils/tidal_videos.py',)
+LOCAL = ('utils/tidal_videos.py', 'utils/guests.py')
 
 
 def main():

@@ -24,7 +24,8 @@ if project_root not in sys.path:
 
 import utils.utils as uu  # noqa: E402
 from orpheus.music_downloader import Downloader  # noqa: E402
-from orpheus.music_downloader import _clean_track_title_for_artists  # noqa: E402
+from orpheus.music_downloader import _folder_artist  # noqa: E402
+from utils.guests import split_guests  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -80,15 +81,18 @@ def test_sequential_branch_captures_per_track_exceptions():
 
 
 def test_featured_artist_is_removed_from_title_when_already_in_artists():
-    assert _clean_track_title_for_artists(
-        "Eres Mi Bendicion (feat. Alex Zurdo)", ["Funky", "Alex Zurdo"]
-    ) == "Eres Mi Bendicion"
+    assert split_guests("Eres Mi Bendicion (feat. Alex Zurdo)", ["Funky", "Alex Zurdo"]) == ("Eres Mi Bendicion", [])
 
 
-def test_unknown_featured_artist_and_legitimate_title_text_are_preserved():
-    title = "Song (feat. Unknown Artist)"
-    assert _clean_track_title_for_artists(title, ["Funky"]) == title
-    assert _clean_track_title_for_artists("Alex Zurdo's Song", ["Alex Zurdo"]) == "Alex Zurdo's Song"
+def test_a_guest_named_only_in_the_title_joins_the_artists():
+    assert split_guests("Song (feat. Unknown Artist)", ["Funky"]) == ("Song", ["Unknown Artist"])
+    assert split_guests("Alex Zurdo's Song", ["Alex Zurdo"]) == ("Alex Zurdo's Song", [])
+    assert split_guests("Song (con Banda)", ["Funky"]) == ("Song (con Banda)", [])
+
+
+def test_the_album_folder_is_the_main_artists():
+    assert _folder_artist(["Maluma", "Shakira"]) == _folder_artist("Maluma \uff0f Shakira") == "Maluma"
+    assert _folder_artist("Earth, Wind & Fire") == "Earth, Wind & Fire"
 
 
 # ---------------------------------------------------------------------------

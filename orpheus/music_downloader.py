@@ -1,4 +1,5 @@
 from utils.audio_policy import flac_only
+from utils.guests import split_guests
 from utils import lyrics_sidecar as ls
 from utils.stage_publish import LYRICS_PREFIX
 import logging, os
@@ -173,39 +174,10 @@ def _dedup_artist_names(names):
     return out
 
 
-def _clean_track_title_for_artists(title, artists):
-    """Remove only featured-artist suffixes already represented in ``artists``.
-
-    This keeps the complete artist list in metadata while avoiding duplicated
-    ``(feat. Artist)`` text in TITLE and generated filenames. Unknown names and
-    ordinary title text are preserved.
-    """
-    import re
-    import unicodedata
-
-    known = set()
-    for artist in artists or []:
-        # Services may return collaborators as one display string.
-        artist_parts = re.split(r'\s*(?:/|／|;|\||,)\s*', str(artist))
-        for part in artist_parts:
-            folded = unicodedata.normalize('NFKD', part)
-            folded = ''.join(c for c in folded if not unicodedata.combining(c))
-            known.add(' '.join(folded.casefold().split()))
-
-    def is_known(value):
-        folded = unicodedata.normalize('NFKD', value)
-        folded = ''.join(c for c in folded if not unicodedata.combining(c))
-        key = ' '.join(folded.casefold().split())
-        return key in known
-
-    pattern = re.compile(r'\s*(?:\((?:feat\.?|featuring|with|con|y)\s+([^)]*)\)|\[(?:feat\.?|featuring|with|con|y)\s+([^]]*)\])', re.IGNORECASE)
-
-    def replace(match):
-        content = match.group(1) or match.group(2) or ''
-        parts = [part.strip() for part in re.split(r'\s*(?:,|&|\+| and | y | con | with )\s*', content, flags=re.IGNORECASE) if part.strip()]
-        return '' if parts and all(is_known(part) for part in parts) else match.group(0)
-
-    return pattern.sub(replace, str(title or '')).strip()
+def _folder_artist(album_artist) -> str:
+    """The folder of an album of several artists is the main one's, as tiddl-elvigilante files it.
+    The tags keep them all."""
+    return format_album_artist_tag(album_artist, primary_only=True).split(' \uff0f ')[0].strip()
 
 
 def simplify_error_message(error_str: str) -> str:
@@ -3670,10 +3642,7 @@ class Downloader:
         album_tags['name'] = self._compact_path_tag(album_tags.get('name', ''))
         
         # Add additional formatting tags if they exist
-        aa_formatted = format_album_artist_tag(
-            album_info.album_artist or album_info.artist,
-            file_sep,
-        )
+        aa_formatted = _folder_artist(album_info.album_artist or album_info.artist)
         if aa_formatted:
             album_tags['album_artist'] = sanitise_name(aa_formatted)
         else:
@@ -3798,7 +3767,7 @@ class Downloader:
         # Ensure album_artist is a string and falls back to joined track artist if missing
         if track_info.tags.album_artist:
             track_tags['album_artist'] = sanitise_name(
-                format_album_artist_tag(track_info.tags.album_artist, file_sep)
+                _folder_artist(track_info.tags.album_artist)
             )
         else:
             track_tags['album_artist'] = track_tags['artist']
@@ -5350,9 +5319,9 @@ class Downloader:
                 # neither the ARTIST tag nor the filename shows "Artist / Artist / Other".
                 if getattr(track_info, 'artists', None):
                     track_info.artists = _dedup_artist_names(track_info.artists)
-                    track_info.name = _clean_track_title_for_artists(
-                        track_info.name, track_info.artists
-                    )
+                    # A guest named only in the title joins the artists.
+                    track_info.name, guests = split_guests(track_info.name, track_info.artists)
+                    track_info.artists = track_info.artists + guests
 
                 # If we got track info, break out of retry loop
                 if track_info is not None:

@@ -124,6 +124,8 @@ They are saved in your download folder, in `Videos\<letter>\<artist>`, named `(y
 To change the place and the names, in `config/settings.json`: `general.video_download_path` (empty = `Videos` inside your download folder) and
 `formatting.video_format` (default `{artist_initials}/{artist}/({release_year}) {artists} - {title}{explicit}`, as tiddl-elvigilante names them; pieces: `{artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}`). `-o <folder>` changes it once.
 
+**Names.** A guest named only in the title (`Song (feat. B)`) is added to the artists and leaves the title. An album by several artists goes in the folder of the main one; its tags keep them all.
+
 ### Update to the latest version
 
 ```powershell
@@ -243,6 +245,8 @@ orpheus "https://tidal.com/browse/video/ID_DEL_VIDEO"
 Se guardan en tu carpeta de descargas, en `Videos\<letra>\<artista>`, con el nombre `(año) artistas - título`. Con ffmpeg quedan en `.mp4`; sin él, en `.ts`.
 Para cambiar el sitio y los nombres, en `config/settings.json`: `general.video_download_path` (vacío = `Videos` dentro de tu carpeta de descargas) y
 `formatting.video_format` (por defecto `{artist_initials}/{artist}/({release_year}) {artists} - {title}{explicit}`, igual que tiddl-elvigilante; piezas: `{artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}`). `-o <carpeta>` lo cambia una vez.
+
+**Nombres.** Un invitado que solo aparezca en el título (`Canción (feat. B)`) pasa a los artistas y sale del título. Un álbum de varios artistas va en la carpeta del principal; sus etiquetas los conservan todos.
 
 ### Actualizar a la última versión
 
