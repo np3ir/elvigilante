@@ -56,8 +56,8 @@ pick_folder() {
 }
 
 ask_folders() {  # dir. First time only; MUSIC_DIR is written last, so a half-done answer is asked again
-  local dir=$1 n folder share host path user password videos
-  for n in MUSIC_DIR VIDEO_DIR COMPOSE_FILE COMPOSE_PATH_SEPARATOR SMB_HOST SMB_ADDR SMB_PATH SMB_USER SMB_PASSWORD; do
+  local dir=$1 n folder share host path user password videos lyrics
+  for n in MUSIC_DIR VIDEO_DIR LYRICS_DIR COMPOSE_FILE COMPOSE_PATH_SEPARATOR SMB_HOST SMB_ADDR SMB_PATH SMB_USER SMB_PASSWORD; do
     [ -f "$dir/.env" ] && set_env "$dir" "$n" ''
   done
   echo 'Elige la carpeta de tu musica... / Choose your music folder...'
@@ -81,6 +81,13 @@ Docker cannot take commas in the network user, password or folder." 4
       videos=$(pick_folder 'Elige la carpeta de tus videos / Choose your videos folder'); videos=${videos%/}
       if [ -n "$videos" ] && [ -d "$videos" ] && [ -z "$(to_share "$videos")" ]; then set_env "$dir" VIDEO_DIR "$videos"
       else echo 'Los videos van con la musica. / Videos go with the music.'; fi ;;
+  esac
+  read -r -p 'Guardar las letras en su propia carpeta? (s/N) / Save lyrics in their own folder? (y/N) ' lyrics
+  case $lyrics in
+    [sSyY]*)
+      lyrics=$(pick_folder 'Elige la carpeta de las letras / Choose your lyrics folder'); lyrics=${lyrics%/}
+      if [ -n "$lyrics" ] && [ -d "$lyrics" ] && [ -z "$(to_share "$lyrics")" ]; then set_env "$dir" LYRICS_DIR "$lyrics"
+      else echo 'Sin letras. / No lyrics.'; fi ;;
   esac
   if [ -n "$share" ]; then
     set_env "$dir" SMB_HOST "$host"; set_env "$dir" SMB_PATH "$path"

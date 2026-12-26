@@ -65,7 +65,7 @@ function Get-Address([string]$Name) {
 
 function Request-Folders([string]$Dir) {
   # asked the first time only; MUSIC_DIR is written last, so a half-done answer is asked again
-  foreach ($n in 'MUSIC_DIR','VIDEO_DIR','COMPOSE_FILE','COMPOSE_PATH_SEPARATOR','SMB_HOST','SMB_ADDR','SMB_PATH','SMB_USER','SMB_PASSWORD') {
+  foreach ($n in 'MUSIC_DIR','VIDEO_DIR','LYRICS_DIR','COMPOSE_FILE','COMPOSE_PATH_SEPARATOR','SMB_HOST','SMB_ADDR','SMB_PATH','SMB_USER','SMB_PASSWORD') {
     Set-EnvValue $Dir $n $null
   }
   Write-Host 'Elige la carpeta de tu musica... / Choose your music folder...'
@@ -87,6 +87,12 @@ function Request-Folders([string]$Dir) {
     if (-not $videos -or (ConvertTo-Share $videos)) {
       Write-Host 'Los videos van con la musica (la de videos debe estar en este PC). / Videos go with the music.'
     } else { Set-EnvValue $Dir 'VIDEO_DIR' ($videos -replace '\\', '/') }
+  }
+  if ((Read-Host 'Guardar las letras en su propia carpeta? (s/N) / Save lyrics in their own folder? (y/N)') -match '^[sSyY]') {
+    $lyrics = Select-MusicFolder 'Elige la carpeta de las letras / Choose your lyrics folder'
+    if (-not $lyrics -or (ConvertTo-Share $lyrics)) {
+      Write-Host 'Sin letras (su carpeta debe estar en este PC). / No lyrics (the folder has to be on this PC).'
+    } else { Set-EnvValue $Dir 'LYRICS_DIR' ($lyrics -replace '\\', '/') }
   }
   if ($share) {
     Set-EnvValue $Dir 'SMB_HOST' $share.Host

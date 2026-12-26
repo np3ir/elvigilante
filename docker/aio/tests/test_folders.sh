@@ -16,6 +16,9 @@ check "no videos folder: videos stay in the music one" \
   'v["/videos"]["source"] == v["/music"]["source"] and not e["AIO_VIDEO_DIR"]'
 printf 'MUSIC_DIR="D:/Music"\nVIDEO_DIR="E:/VIDEOS MUSICALES"\n' > .env
 check "own videos folder" 'v["/videos"]["source"].endswith("VIDEOS MUSICALES") and e["AIO_VIDEO_DIR"]'
+check "no lyrics folder: lyrics are off" 'not e["AIO_LYRICS_DIR"]'
+printf 'MUSIC_DIR="D:/Music"\nLYRICS_DIR="E:/Letras"\n' > .env
+check "own lyrics folder" 'v["/lyrics"]["source"].endswith("Letras") and e["AIO_LYRICS_DIR"]'
 cat > .env <<'END'
 MUSIC_DIR="./local-unused"
 COMPOSE_PATH_SEPARATOR=,

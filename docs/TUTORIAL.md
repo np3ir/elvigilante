@@ -72,6 +72,9 @@ carpeta, el orden de las carpetas y el nombre de los archivos.
 La primera vez, Iniciar pregunta si quieres **otra carpeta para los videos**. Si respondes que no, van a `Videos`
 dentro de tu carpeta de música. La carpeta de videos tiene que estar en ese equipo.
 
+También pregunta por una carpeta para las **letras**: si la das, se guardan ahí como archivos, con las mismas
+carpetas que tu música (las sirven TIDAL y Deezer). Sin carpeta, no se guardan. En `.env` es `LYRICS_DIR`.
+
 La **música** puede estar en una carpeta compartida de la red. En Windows elígela en la ventana (también sirve una
 unidad como `Z:`); en Mac o Linux escribe `//servidor/carpeta`. Iniciar te pide el usuario y la contraseña de esa
 carpeta y los guarda solo en el archivo `.env` de tu equipo (Docker no admite comas en ellos).
@@ -277,6 +280,9 @@ the order of the folders and the file names.
 
 The first time, Iniciar asks whether you want **another folder for videos**. If you say no, they go to `Videos`
 inside your music folder. The videos folder has to be on that computer.
+
+It also asks for a **lyrics** folder: if you give one, lyrics are saved there as files, in the same folders as your
+music (TIDAL and Deezer serve them). Without a folder they are not saved. In `.env` it is `LYRICS_DIR`.
 
 The **music** can be in a shared network folder. On Windows pick it in the window (a drive such as `Z:` works too);
 on Mac or Linux type `//server/folder`. Iniciar asks for that folder's user name and password and keeps them only in

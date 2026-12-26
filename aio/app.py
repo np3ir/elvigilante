@@ -52,7 +52,8 @@ def _job_out(job):
 
 
 def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd: list[str] = ('orpheus',),
-               videos_dir: Path | None = None, **queue_kwargs) -> FastAPI:
+               videos_dir: Path | None = None,
+               lyrics_dir: Path | None = None, **queue_kwargs) -> FastAPI:
     data_dir, music_dir = Path(data_dir), Path(music_dir)
     config_dir = data_dir / 'config'
     videos_root = Path(videos_dir or music_dir)   # where the videos folder lives
@@ -93,8 +94,17 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             settingsfile.update(settings_path, lambda s: s.setdefault('global', {}).setdefault('general', {})
                                 .update(video_download_path=wanted))
 
+    def place_lyrics():
+        """Lyrics are saved only when they have their own folder."""
+        saved = settings_of('artist_best_quality').get('lyrics_folder') or ''
+        wanted = str(lyrics_dir) if lyrics_dir else '' if saved and Path(saved) == Path('/lyrics') else saved
+        if wanted != saved:
+            settingsfile.update(settings_path, lambda s: s.setdefault('global', {})
+                                .setdefault('artist_best_quality', {}).update(lyrics_folder=wanted))
+
     if settings_path.exists():
         place_videos()
+        place_lyrics()
 
     def abq_settings() -> dict:
         return settings_of('artist_best_quality')
@@ -287,4 +297,5 @@ def app_from_env() -> FastAPI:
     music = Path(os.environ.get('AIO_MUSIC', '/music'))
     videos = Path('/videos') if os.environ.get('AIO_VIDEO_DIR') else None
     return create_app(Path(os.environ.get('AIO_DATA', '/data')), music,
-                      os.environ.get('ABQ_CMD', 'abq').split(), videos_dir=videos, prepare_cmd=_prepare_cmd(music))
+                      os.environ.get('ABQ_CMD', 'abq').split(), videos_dir=videos,
+                      lyrics_dir=Path('/lyrics') if os.environ.get('AIO_LYRICS_DIR') else None, prepare_cmd=_prepare_cmd(music))

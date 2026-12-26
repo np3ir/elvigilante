@@ -93,3 +93,15 @@ def test_without_own_folder_nothing_changes(dirs):
     client, read = start(dirs, None, dirs[1] / 'Clips')
     with client:
         assert read() == str(dirs[1] / 'Clips')
+
+
+@pytest.mark.parametrize('own, saved, expected', [
+    (True, '', 'own'), (False, '/lyrics', ''), (False, 'elsewhere', 'elsewhere')])
+def test_the_lyrics_folder_follows_its_mount(dirs, tmp_path, own, saved, expected):
+    data, music = dirs
+    path = data / 'config' / 'settings.json'
+    path.write_text(json.dumps({'global': {'artist_best_quality': {'lyrics_folder': saved}}}), encoding='utf-8')
+    lyrics = tmp_path / 'letras' if own else None
+    create_app(data_dir=data, music_dir=music, abq_cmd=['x'], lyrics_dir=lyrics)
+    got = json.loads(path.read_text(encoding='utf-8'))['global']['artist_best_quality']['lyrics_folder']
+    assert got == (str(lyrics) if expected == 'own' else expected)

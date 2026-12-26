@@ -16,8 +16,11 @@ services:
       - "${MUSIC_DIR:?Set MUSIC_DIR in .env (Iniciar.bat does it for you)}:/music"
       # Its own folder for videos (VIDEO_DIR), else the music one.
       - "${VIDEO_DIR:-${MUSIC_DIR}}:/videos"
+      # Lyrics files are saved only with their own folder (LYRICS_DIR).
+      - "${LYRICS_DIR:-${MUSIC_DIR}}:/lyrics"
     environment:
       AIO_VIDEO_DIR: "${VIDEO_DIR:-}"
+      AIO_LYRICS_DIR: "${LYRICS_DIR:-}"
     cap_drop:
       - ALL
     security_opt:
