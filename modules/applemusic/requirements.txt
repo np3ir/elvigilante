@@ -1,0 +1,2 @@
+# gamdl 5.0 (official PyPI release, 2026-12-18): Apple Account sign-in and downloads built in.
+gamdl==5.0

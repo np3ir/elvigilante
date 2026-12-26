@@ -65,3 +65,21 @@ def test_guests_named_in_the_title_go_to_the_artists():
     assert named('6 Ft. 7 Ft.') == 'A - 6 Ft. 7 Ft'
     row = {'id': 1, 'title': 'Song (feat. B)', 'artist': {'name': 'A'}, 'artists': [{'name': 'A', 'type': 'MAIN'}]}
     assert tidal_videos.place('{artists} - {title}', row, str, move_guests=False) == ['A - Song (feat. B)']
+
+
+def test_an_artist_link_brings_videos_only_when_asked_and_only_for_a_sure_artist(monkeypatch, capsys):
+    found = {'items': [{'id': 5, 'name': 'Adela', 'popularity': 40}, {'id': 6, 'name': 'ADÉLA', 'popularity': 30},
+                       {'id': 8, 'name': 'Ola', 'popularity': 10}, {'id': 7, 'name': 'Ola', 'popularity': 90}]}
+    client = SimpleNamespace(sessions={'TV': SimpleNamespace(country_code='US')}, _get=lambda url, params: found)
+    settings = {'global': {'artist_downloading': {}}}
+    orpheus = SimpleNamespace(settings=settings, load_module=lambda name: SimpleNamespace(session=client))
+    got = []
+    monkeypatch.setattr(tidal_videos, 'run', lambda o, links: got.extend(links))
+    tidal_videos.of_artist(orpheus, 'tidal', '9')
+    assert got == []
+    settings['global']['artist_downloading']['download_videos'] = True
+    tidal_videos.of_artist(orpheus, 'tidal', '9')
+    tidal_videos.of_artist(orpheus, 'qobuz', '1', 'Ola')
+    tidal_videos.of_artist(orpheus, 'qobuz', '1', 'Adela')
+    assert got == ['https://tidal.com/artist/9', 'https://tidal.com/artist/7']
+    assert 'no clear artist' in capsys.readouterr().out

@@ -2740,6 +2740,7 @@ def main():
         f'dedup={not args.no_dedup and cfg["dedup_with_library"]}')
 
     lyrics_ready = False   # set once the song list is final (not on --dry)
+    videos_ready = False
     try:
         union = {}  # isrc -> {service: (id, bd, sr)}
         _ORPHAN_ISRCS.clear()
@@ -2938,6 +2939,7 @@ def main():
 
         # lyrics of every song of this link that ends up in the library (after delivery)
         lyrics_ready = bool(cfg['lyrics_folder'])
+        videos_ready = mtype == 'artist' and src_service in ALL_SERVICES and not args.lrc_only and not args.limit
         if args.lrc_only:
             log('\n--lrc-only: no audio downloaded; saving the missing lyrics of the songs in the library')
             return
@@ -3099,6 +3101,9 @@ def main():
                 save_lyrics(core, union, cfg, cfg['library_root'] or out_path)
             except Exception as e:
                 log(f'  [lyrics] skipped ({e})')
+        if videos_ready and sys.exc_info()[0] is None:
+            from utils import tidal_videos
+            tidal_videos.of_artist(core.orpheus, src_service, mid, artist_name)
         core.close()
 
 

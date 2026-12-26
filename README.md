@@ -124,19 +124,20 @@ They are saved in your download folder, in `Videos\<letter>\<artist>`, named `(y
 To change the place and the names, in `config/settings.json`: `general.video_download_path` (empty = `Videos` inside your download folder) and
 `formatting.video_format` (default `{artist_initials}/{artist}/({release_year}) {artists} - {title}{explicit}`, as tiddl-elvigilante names them; pieces: `{artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}`). `-o <folder>` changes it once.
 
+**With the music.** To have an artist link download the artist's videos too, set `"download_videos": true` in `global` → `artist_downloading` (off by default). For links of other services the artist is looked up in TIDAL by name; among namesakes the one at least twice as popular is taken, and with no clear one, no videos.
+
 **Names.** A guest named only in the title (`Song (feat. B)`) is added to the artists and leaves the title. An album by several artists goes in the folder of the main one; its tags keep them all.
 
 ### Update to the latest version
 
 ```powershell
 cd $HOME\orpheusdl
+'qobuz','deezer','tidal','spotify','applemusic' | Where-Object { Test-Path "modules\$_\.git" } | ForEach-Object { New-Item -ItemType Directory -Force modules_old | Out-Null; Move-Item "modules\$_" modules_old }
 git pull --ff-only
-Get-ChildItem modules -Directory | Where-Object { Test-Path "$($_.FullName)\.git" } | ForEach-Object { $_.Name; git -C $_.FullName pull --ff-only --recurse-submodules }
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-The third line updates the services (Qobuz, Tidal, Deezer, Spotify and Apple Music), which live
-in their own folders. The last one adds anything missing. Your accounts and settings are kept.
+The services (Qobuz, Tidal, Deezer, Spotify and Apple Music) now come with the code. The first line is only needed once, for an install made before that: it moves your old service folders to `modules_old`, which you can delete afterwards. Your accounts and settings are kept.
 
 ### If something doesn't work
 
@@ -246,19 +247,20 @@ Se guardan en tu carpeta de descargas, en `Videos\<letra>\<artista>`, con el nom
 Para cambiar el sitio y los nombres, en `config/settings.json`: `general.video_download_path` (vacío = `Videos` dentro de tu carpeta de descargas) y
 `formatting.video_format` (por defecto `{artist_initials}/{artist}/({release_year}) {artists} - {title}{explicit}`, igual que tiddl-elvigilante; piezas: `{artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}`). `-o <carpeta>` lo cambia una vez.
 
+**Con la música.** Para que un enlace de artista baje también sus videos, pon `"download_videos": true` en `global` → `artist_downloading` (apagado por defecto). Con enlaces de otros servicios se busca el artista en TIDAL por nombre; si hay varios iguales toma el que sea al menos el doble de popular, y si ninguno destaca no baja videos.
+
 **Nombres.** Un invitado que solo aparezca en el título (`Canción (feat. B)`) pasa a los artistas y sale del título. Un álbum de varios artistas va en la carpeta del principal; sus etiquetas los conservan todos.
 
 ### Actualizar a la última versión
 
 ```powershell
 cd $HOME\orpheusdl
+'qobuz','deezer','tidal','spotify','applemusic' | Where-Object { Test-Path "modules\$_\.git" } | ForEach-Object { New-Item -ItemType Directory -Force modules_old | Out-Null; Move-Item "modules\$_" modules_old }
 git pull --ff-only
-Get-ChildItem modules -Directory | Where-Object { Test-Path "$($_.FullName)\.git" } | ForEach-Object { $_.Name; git -C $_.FullName pull --ff-only --recurse-submodules }
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-La tercera línea actualiza los servicios (Qobuz, Tidal, Deezer, Spotify y Apple Music), que van
-en carpetas aparte. La última añade lo que falte. Tus cuentas y ajustes se conservan.
+Los servicios (Qobuz, Tidal, Deezer, Spotify y Apple Music) ya vienen con el código. La primera línea solo hace falta una vez, en una instalación anterior a esto: mueve tus carpetas de servicios antiguas a `modules_old`, que después puedes borrar. Tus cuentas y ajustes se conservan.
 
 ### Si algo no funciona
 
@@ -309,26 +311,13 @@ library automatically**, where correctness and account safety matter more than s
 PATH, so both commands work from anywhere. On Linux/macOS use the equivalents
 `python orpheus.py <url>` / `python artist_best_quality.py <url>`.
 
-### Service modules (separate repos)
-The installer clones them into `modules/` automatically. For a manual install:
-
-| Module | Repo | Branch |
-|---|---|---|
-| Qobuz  | [np3ir/orpheusdl-qobuz](https://github.com/np3ir/orpheusdl-qobuz)   | `feat/rate-limit-flac-only` |
-| Deezer | [np3ir/OrpheusDL-deezer](https://github.com/np3ir/OrpheusDL-deezer) | `feat/rate-limit-flac-only` |
-| Tidal  | [np3ir/orpheusdl-tidal](https://github.com/np3ir/orpheusdl-tidal)   | `feat/rate-limit-flac-only` |
-| Spotify| [np3ir/orpheusdl-spotify](https://github.com/np3ir/orpheusdl-spotify) | `codex/flac-only` |
-| Apple Music | [np3ir/orpheusdl-applemusic](https://github.com/np3ir/orpheusdl-applemusic) | `main` |
+### Service modules
+Qobuz, Deezer, Tidal, Spotify and Apple Music are in `modules/`, part of this repository. See [modules/README.md](modules/README.md) for where each one comes from.
 
 ### Manual installation (Linux/macOS or without `install.ps1`)
 ```bash
 git clone https://github.com/np3ir/orpheusdl.git
 cd orpheusdl
-git clone -b feat/rate-limit-flac-only https://github.com/np3ir/orpheusdl-qobuz.git  modules/qobuz
-git clone -b feat/rate-limit-flac-only https://github.com/np3ir/OrpheusDL-deezer.git modules/deezer
-git clone --recurse-submodules -b feat/rate-limit-flac-only https://github.com/np3ir/orpheusdl-tidal.git modules/tidal
-git clone -b codex/flac-only https://github.com/np3ir/orpheusdl-spotify.git modules/spotify
-git clone https://github.com/np3ir/orpheusdl-applemusic.git modules/applemusic
 python -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-core.txt -r modules/applemusic/requirements.txt
 python orpheus.py <url>            # the first run creates config/settings.json

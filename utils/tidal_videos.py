@@ -13,6 +13,8 @@ import tempfile
 import unicodedata
 from urllib.parse import urljoin, urlparse
 
+from utils.guests import _plain
+
 QUALITY = 'video'  # takes the place of 'lossless' or 'hifi' in a request
 BYTES_PER_SECOND = 700_000  # a 1080p video, roughly
 KINDS = ('video', 'artist', 'playlist')
@@ -170,6 +172,36 @@ def parse(link):
     return None
 
 
+def same_artist(client, name):
+    """The TIDAL id of the artist called `name`. Small namesakes are common ("Adele", "Bad Bunny"), so the
+    one at least twice as popular as the next is it; None when there is none, or no clear one."""
+    found = client._get('search/artists', {'query': name, 'limit': 50, 'countryCode': client.sessions['TV'].country_code})
+    same = sorted((a for a in found.get('items') or [] if _plain(a.get('name') or '') == _plain(name)),
+                  key=lambda a: a.get('popularity') or 0, reverse=True)
+    if not same or len(same) > 1 and (same[0].get('popularity') or 0) <= 2 * (same[1].get('popularity') or 0):
+        return None
+    return str(same[0]['id'])
+
+
+def of_artist(orpheus, service, artist_id, name=None):
+    """The TIDAL videos that go with an artist link, when `artist_downloading.download_videos` is on.
+    Never raises: the music is already downloaded."""
+    if not orpheus.settings['global'].get('artist_downloading', {}).get('download_videos'):
+        return
+    try:
+        if service != 'tidal':
+            client = orpheus.load_module('tidal').session
+            name = name or orpheus.load_module(service).get_artist_info(artist_id, False).name
+            artist_id = same_artist(client, name)
+            if not artist_id:
+                print(f'• videos: skipped, TIDAL has no clear artist called "{name}"')
+                return
+            print(f'• videos: taking "{name}" as https://tidal.com/artist/{artist_id}')
+        run(orpheus, [f'https://tidal.com/artist/{artist_id}'])
+    except Exception as error:
+        print(f'• videos: {_said(error)}')
+
+
 def run(orpheus, links, out=None):
     """`orpheus videos <links>`. Into `out`, else the videos folder of the settings, else <download folder>/Videos.
     Returns how many failed."""
@@ -185,7 +217,7 @@ def run(orpheus, links, out=None):
         print('TIDAL: sign in first (orpheus <any TIDAL link>).')
         return 1
     ffmpeg = shutil.which(settings.get('codec_conversion', {}).get('ffmpeg_path') or 'ffmpeg')
-    failed = 0
+    failed = new = had = 0
     for link in links:
         found = parse(link)
         try:
@@ -204,13 +236,16 @@ def run(orpheus, links, out=None):
             old = os.path.join(out, *place(chosen, row, sanitise_name, move_guests=False))
             if any(os.path.exists(path + end) for path in (stem, old) for end in ('.mp4', '.ts')):
                 print(f'{label}: already there')
+                had += 1
                 continue
             try:
                 _save(client, str(row['id']), stem, ffmpeg)
                 print(f'{label}: done')
+                new += 1
             except Exception as error:
                 print(f'{label}: {_said(error)}')
                 failed += 1
+    print(f'• videos: {new} new, {had} already there, {failed} failed')
     return failed
 
 

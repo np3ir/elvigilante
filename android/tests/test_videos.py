@@ -120,3 +120,18 @@ worker.work(store, phone)
 show([sorted(phone.saved), state()['info']['saved']])
 ''')
     assert got == [['/Clip 2.mp4', 'O/Ola/(2001) Mar ／ Ola - Clip 1.mp4'], 'Movies/OrpheusDL']
+
+
+def test_an_artist_link_also_asks_for_the_videos_when_the_owner_wants_them(tmp_path):
+    got = run(tmp_path, VIDEOS + '''
+answers['artists/3'] = {'name': 'Ola'}
+answers['artists/3/videos'] = {'totalNumberOfItems': 1, 'items': [video(1, 'Clip 1')]}
+answers['artists/3/albums'] = {'totalNumberOfItems': 1, 'items': [
+    {'id': 7, 'title': 'Disco', 'artist': {'id': 3, 'name': 'Ola'}, 'numberOfTracks': 1, 'duration': 10}]}
+link = 'https://tidal.com/artist/3'
+json.loads(worker.add(store, link, 'hifi'))
+without = [r['quality'] for r in store.snapshot()]
+json.loads(worker.add(store, link, 'hifi', True))
+show([without, sorted((r['quality'], r['state']) for r in store.snapshot())])
+''')
+    assert got == [['hifi'], [['hifi', 'needs_ok'], ['video', 'needs_ok']]]

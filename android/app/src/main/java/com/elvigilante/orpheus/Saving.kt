@@ -23,6 +23,10 @@ object Saving {
     fun setVideoNaming(context: Context, folders: String, names: String) =
         memory(context).edit().putString("video_folders", folders).putString("video_names", names).apply()
 
+    /** An artist link also brings the artist's videos. */
+    fun videosWithArtist(context: Context) = memory(context).getBoolean("artist_videos", false)
+    fun setVideosWithArtist(context: Context, on: Boolean) = memory(context).edit().putBoolean("artist_videos", on).apply()
+
     /** The folder chosen for videos alone, or null: then they go with the songs. */
     fun videoTree(context: Context): Uri? = memory(context).getString("video_tree", null)?.let(Uri::parse)
 

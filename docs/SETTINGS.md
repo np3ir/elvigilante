@@ -40,6 +40,7 @@ The file has two big parts: **`global`** (how the program behaves) and
 | Option | What it does |
 |---|---|
 | `return_credited_albums` | Also include albums where the artist only "appears on" (not their own). |
+| `download_videos` | An artist link also downloads the artist's videos from TIDAL (off by default). |
 | `separate_tracks_skip_downloaded` | Skip singles you already have when grabbing an artist. |
 | `prefer_highest_quality_edition` | If an album has several editions, pick the best-quality one. |
 | `merge_same_name_albums` | Put different editions of the same album in one folder. |
@@ -246,6 +247,7 @@ Para rellenar el género de lo que **ya tienes**: `python genre_backfill.py --di
 | Opción | Qué hace |
 |---|---|
 | `return_credited_albums` | Incluir también álbumes donde el artista solo "aparece" (no son suyos). |
+| `download_videos` | Un enlace de artista baja también sus videos de TIDAL (apagado por defecto). |
 | `separate_tracks_skip_downloaded` | Saltar singles que ya tienes al bajar un artista. |
 | `prefer_highest_quality_edition` | Si un álbum tiene varias ediciones, elegir la de mejor calidad. |
 | `merge_same_name_albums` | Juntar distintas ediciones del mismo álbum en una carpeta. |

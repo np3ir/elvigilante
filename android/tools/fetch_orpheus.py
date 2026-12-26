@@ -1,47 +1,29 @@
-"""Build app/src/main/assets/orpheus.zip from the pinned OrpheusDL commits."""
+"""Build app/src/main/assets/orpheus.zip from this repository, as it is now."""
 import hashlib
-import io
-import tarfile
-import urllib.request
+import subprocess
 import zipfile
 from pathlib import Path
 
-SOURCES = [
-    # (repository, commit, folder inside the zip, what to keep; empty = everything)
-    ('np3ir/orpheusdl', '98f25dc4314eac5ce0ae760fc1401f552fc3ad01', '',
-     ('orpheus/', 'utils/', 'modules/__init__.py', 'artist_best_quality.py')),
-    ('np3ir/orpheusdl-qobuz', '64f1c03a20b44f90ba3e6b6aef521a7de0abe23c', 'modules/qobuz/', ()),
-    ('np3ir/orpheusdl-tidal', '8c14da28af75fedae935c857b972aae79ae9c4fc', 'modules/tidal/', ()),
-    ('np3ir/OrpheusDL-deezer', 'f41402912a32bf3d24c60448431ab2a10c292a70', 'modules/deezer/', ()),
-    ('np3ir/orpheusdl-applemusic', '313d4302242ce75af9a810b32f334d0f8915dc19', 'modules/applemusic/', ()),
-    # Only the reader of its public page: nothing that downloads or uses a Spotify account.
-    ('np3ir/orpheusdl-spotify', 'ec2f70673bf78fb7804154ba75a6436552f16192', 'utils/', ('spotify_embed_api.py',)),
-]
-TARGET = Path(__file__).resolve().parents[1] / 'app/src/main/assets/orpheus.zip'
-# Taken from this same repository, as they are now.
-LOCAL = ('utils/tidal_videos.py', 'utils/guests.py')
+ROOT = Path(__file__).resolve().parents[2]
+TARGET = ROOT / 'android/app/src/main/assets/orpheus.zip'
+# What the app takes. Spotify: only the reader of its public page, nothing that downloads or uses an account.
+KEEP = ('orpheus', 'utils', 'modules/__init__.py', 'artist_best_quality.py',
+        'modules/qobuz', 'modules/tidal', 'modules/deezer', 'modules/applemusic')
+AS = {'modules/spotify/spotify_embed_api.py': 'utils/spotify_embed_api.py'}
 
 
 def main():
+    listed = subprocess.run(['git', 'ls-files', '-z', '--', *KEEP, *AS], cwd=ROOT, check=True, capture_output=True).stdout
+    names = sorted(filter(None, listed.decode().split('\0')))
     TARGET.parent.mkdir(parents=True, exist_ok=True)
+    version = hashlib.sha256()
     with zipfile.ZipFile(TARGET, 'w', zipfile.ZIP_DEFLATED) as out:
-        for repo, commit, prefix, keep in SOURCES:
-            url = f'https://codeload.github.com/{repo}/tar.gz/{commit}'
-            with urllib.request.urlopen(url, timeout=60) as response:
-                data = response.read()
-            with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-                for member in tar:
-                    name = member.name.split('/', 1)[-1]
-                    if member.isfile() and (not keep or name.startswith(keep)):
-                        out.writestr(prefix + name, tar.extractfile(member).read())
-            print(repo, commit)
-        versions = [f'{repo} {commit} {" ".join(keep)}' for repo, commit, _, keep in SOURCES]
-        for name in LOCAL:
-            data = (TARGET.parents[5] / name).read_bytes()
-            out.writestr(name, data)
-            versions.append(f'{name} {hashlib.sha256(data).hexdigest()}')  # the app unpacks again when it changes
-        out.writestr('VERSION', '\n'.join(versions))
-    print(TARGET, TARGET.stat().st_size, 'bytes')
+        for name in names:
+            data = (ROOT / name).read_bytes()
+            out.writestr(AS.get(name, name), data)
+            version.update(f'{name} {hashlib.sha256(data).hexdigest()}\n'.encode())
+        out.writestr('VERSION', version.hexdigest())  # the app unpacks again when it changes
+    print(TARGET, len(names), 'files', TARGET.stat().st_size, 'bytes')
 
 
 if __name__ == '__main__':
