@@ -20,8 +20,8 @@ que publicaron otras personas. El mérito de la base es de ellas.
 
 ### tiddl
 
-[tiddl](https://github.com/oskvr37/tiddl), de **oskvr37**, y su versión [tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante)
-(np3ir). Licencia [MIT](LICENSES/tiddl-MIT.txt) en tiddl-elvigilante; el tiddl original se publica hoy con Apache-2.0.
+**[tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante) es de np3ir.** Se hizo a partir de [tiddl](https://github.com/oskvr37/tiddl), de oskvr37.
+Licencia [MIT](LICENSES/tiddl-MIT.txt) en tiddl-elvigilante; el tiddl original se publica hoy con Apache-2.0.
 
 Parte del código de tiddl-elvigilante puede venir de otras fuentes que no quedaron anotadas. Si reconoces código tuyo, avisa en [Issues](https://github.com/np3ir/orpheusdl/issues) y se añade el crédito.
 
@@ -100,8 +100,8 @@ other people published. The credit for the foundation is theirs.
 
 ### tiddl
 
-[tiddl](https://github.com/oskvr37/tiddl), by **oskvr37**, and its version [tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante)
-(np3ir). [MIT](LICENSES/tiddl-MIT.txt) license in tiddl-elvigilante; the original tiddl is published today under Apache-2.0.
+**[tiddl-elvigilante](https://github.com/np3ir/tiddl-elvigilante) is by np3ir.** It was made starting from [tiddl](https://github.com/oskvr37/tiddl), by oskvr37.
+[MIT](LICENSES/tiddl-MIT.txt) license in tiddl-elvigilante; the original tiddl is published today under Apache-2.0.
 
 Some of the code in tiddl-elvigilante may come from other sources that were not written down. If you recognize your code, say so in [Issues](https://github.com/np3ir/orpheusdl/issues) and the credit will be added.
 
