@@ -2,12 +2,12 @@
 
 Estado: **pendiente de aprobación del dueño**.
 
-*English summary: elvigilante will no longer have a native Windows or Linux install. On computers it runs only in
+*English summary: elvigilante will no longer have a native Windows or Linux install, nor a Mac one. On computers it runs only in
 Docker; the desktop program's features move into its web page. The Android app is unchanged.*
 
 ## Intención
 
-Un solo repositorio y una sola programación que mantener. En la PC no habrá instalación de Windows ni de Linux:
+Un solo repositorio y una sola programación que mantener. No habrá instalación nativa en Windows, Linux ni Mac:
 todo lo de escritorio pasa a Docker. La app de Android sigue igual.
 
 ## Objetivos
@@ -15,6 +15,7 @@ todo lo de escritorio pasa a Docker. La app de Android sigue igual.
 - Docker (Windows, Linux, Mac) es la única forma de usar elvigilante en una computadora.
 - La página web hace lo que se usaba del programa de escritorio.
 - Se puede guardar la música y los videos en carpetas distintas, incluidas carpetas compartidas en la red.
+- Windows, Linux y Mac usan lo mismo: Docker, con `Iniciar.bat` o `iniciar.sh`.
 
 ## Fuera
 
@@ -40,7 +41,7 @@ todo lo de escritorio pasa a Docker. La app de Android sigue igual.
    que él diga que Docker le sirve.
 3. **Funciones del programa de escritorio en la página:** qué hacer con una playlist (bajarla, sus álbumes o sus
    artistas), saltar recopilaciones y discos en vivo, formatos de carpetas por tipo y letras.
-4. **Retirar la instalación nativa:** quitar de README, tutorial y guías los pasos de Windows y Linux, y
+4. **Retirar la instalación nativa:** quitar de README, tutorial y guías los pasos de Windows, Linux y Mac, y
    `install.ps1` e `install_orpheus.sh`. Archivar `tiddl-elvigilante-gui` (no se borra).
 
 ## Riesgos
