@@ -154,14 +154,8 @@ if ($server) { Set-EnvValue $Here 'SMB_ADDR' (Get-Address $server) }
 Write-Host 'Buscando la version nueva... / Checking for a new version...'
 & docker compose pull
 if ($LASTEXITCODE -ne 0) { Write-Host '(sin conexion: uso la version que ya tienes / offline: using the version you have)' }
-if ($server) {
-  # Docker keeps the first connection it made: make it again, in case the password or address changed.
-  $ErrorActionPreference = 'Continue'
-  & docker compose down
-  & docker volume rm elvigilante-aio_music_share 2>$null
-  $ErrorActionPreference = 'Stop'
-}
-& docker compose up -d
+# -y: if the network folder's password or address changed, connect again; if not, nothing restarts.
+if ($server) { & docker compose up -d -y } else { & docker compose up -d }
 if ($LASTEXITCODE -ne 0) {
   if ($server) {
     Stop-WithMessage ("No pude abrir la carpeta de red. Revisa que $server este encendido y el usuario y la contrasena " +

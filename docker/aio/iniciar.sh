@@ -115,9 +115,8 @@ fi
 
 echo 'Buscando la version nueva... / Checking for a new version...'
 docker compose pull || echo '(sin conexion: uso la version que ya tienes / offline: using the version you have)'
-# Docker keeps the first connection it made: make it again, in case the password or address changed.
-[ -n "$server" ] && { docker compose down; docker volume rm elvigilante-aio_music_share 2>/dev/null; }
-docker compose up -d || stop_with "No se pudo arrancar. / Could not start.${server:+
+# -y: if the network folder's password or address changed, connect again; if not, nothing restarts.
+docker compose up -d ${server:+-y} || stop_with "No se pudo arrancar. / Could not start.${server:+
 Revisa que $server este encendido y el usuario y la contrasena (borra la linea MUSIC_DIR de .env para que pregunte otra vez).
 Check that $server is on, and the user and password (delete the MUSIC_DIR line in .env to be asked again).}" 5
 
