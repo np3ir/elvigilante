@@ -7,7 +7,16 @@ config/
 downloads/
 temp/
 .python-version
-modules/
+# The five services live here; other modules added by hand stay out of the repository.
+modules/*
+!modules/__init__.py
+!modules/example/
+!modules/qobuz/
+!modules/deezer/
+!modules/tidal/
+!modules/spotify/
+!modules/applemusic/
+modules_old/
 extensions/
 # Local environments, reports and backups (never publish credentials/library data)
 .venv/

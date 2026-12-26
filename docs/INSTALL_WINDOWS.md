@@ -39,7 +39,7 @@ git --version
 ffmpeg -version
 ```
 
-### 2. Download code and modules
+### 2. Download the code
 
 Pick a new folder where you have permissions. Example:
 
@@ -48,15 +48,9 @@ New-Item -ItemType Directory -Force "$env:USERPROFILE/Projects" | Out-Null
 Set-Location "$env:USERPROFILE/Projects"
 git clone https://github.com/np3ir/orpheusdl.git
 Set-Location OrpheusDL
-
-git clone -b feat/rate-limit-flac-only https://github.com/np3ir/orpheusdl-qobuz.git modules/qobuz
-git clone -b feat/rate-limit-flac-only https://github.com/np3ir/OrpheusDL-deezer.git modules/deezer
-git clone --recurse-submodules -b feat/rate-limit-flac-only https://github.com/np3ir/orpheusdl-tidal.git modules/tidal
-git clone -b codex/flac-only https://github.com/np3ir/orpheusdl-spotify.git modules/spotify
 ```
 
-The modules live in separate repositories: cloning only OrpheusDL does not install
-them. You can skip services you don't use; the full test suite needs all four. Do
+The service modules come with the code. Do
 not use `install_orpheus.sh` for this install: it's an old Termux installer pointing
 to another repo that deletes an existing folder.
 
@@ -152,16 +146,12 @@ Details and limits: [operations](DEDUPE_OPERATIONS.md) and [design](DEDUPE_DESIG
 With processes stopped and no pending local changes:
 
 ```powershell
+'qobuz','deezer','tidal','spotify','applemusic' | Where-Object { Test-Path "modules\$_\.git" } | ForEach-Object { New-Item -ItemType Directory -Force modules_old | Out-Null; Move-Item "modules\$_" modules_old }
 git pull --ff-only
-git -C modules/qobuz pull --ff-only
-git -C modules/deezer pull --ff-only
-git -C modules/tidal pull --ff-only
-git -C modules/tidal submodule update --init --recursive
-git -C modules/spotify pull --ff-only
 .\.venv\Scripts\python.exe -m pip install -r requirements-core.txt
 ```
 
-Optional tests (need all four modules):
+Optional tests:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pytest
@@ -215,7 +205,7 @@ git --version
 ffmpeg -version
 ```
 
-### 2. Descargar código y módulos
+### 2. Descargar el código
 
 Elige una carpeta nueva donde tengas permisos. Ejemplo:
 
@@ -224,15 +214,9 @@ New-Item -ItemType Directory -Force "$env:USERPROFILE/Projects" | Out-Null
 Set-Location "$env:USERPROFILE/Projects"
 git clone https://github.com/np3ir/orpheusdl.git
 Set-Location OrpheusDL
-
-git clone -b feat/rate-limit-flac-only https://github.com/np3ir/orpheusdl-qobuz.git modules/qobuz
-git clone -b feat/rate-limit-flac-only https://github.com/np3ir/OrpheusDL-deezer.git modules/deezer
-git clone --recurse-submodules -b feat/rate-limit-flac-only https://github.com/np3ir/orpheusdl-tidal.git modules/tidal
-git clone -b codex/flac-only https://github.com/np3ir/orpheusdl-spotify.git modules/spotify
 ```
 
-Los módulos están en repositorios separados: clonar solo OrpheusDL no los instala.
-Puedes omitir servicios que no uses; la suite completa de pruebas requiere los cuatro.
+Los módulos de los servicios vienen con el código.
 No uses `install_orpheus.sh` para esta instalación: es un instalador antiguo de Termux
 que apunta a otro repositorio y elimina una carpeta existente.
 
@@ -329,16 +313,12 @@ Detalles y límites: [operación](DEDUPE_OPERATIONS.md) y [diseño](DEDUPE_DESIG
 Con los procesos terminados y sin cambios locales pendientes:
 
 ```powershell
+'qobuz','deezer','tidal','spotify','applemusic' | Where-Object { Test-Path "modules\$_\.git" } | ForEach-Object { New-Item -ItemType Directory -Force modules_old | Out-Null; Move-Item "modules\$_" modules_old }
 git pull --ff-only
-git -C modules/qobuz pull --ff-only
-git -C modules/deezer pull --ff-only
-git -C modules/tidal pull --ff-only
-git -C modules/tidal submodule update --init --recursive
-git -C modules/spotify pull --ff-only
 .\.venv\Scripts\python.exe -m pip install -r requirements-core.txt
 ```
 
-Pruebas opcionales (requieren los cuatro módulos):
+Pruebas opcionales:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pytest

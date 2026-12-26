@@ -79,7 +79,7 @@ This app is for personal, educational, and archival purposes only. It is not aff
 Needs JDK 17, the Android SDK (platform 36, build-tools 36.0.0) and Python 3.12.
 
 ```bash
-python tools/fetch_orpheus.py   # packs the pinned OrpheusDL commits into the app
+python tools/fetch_orpheus.py   # packs this repository's OrpheusDL and services into the app
 ./gradlew assembleRelease       # unsigned unless signing/keystore.properties exists
 ```
 

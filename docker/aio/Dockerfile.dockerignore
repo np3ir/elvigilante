@@ -9,7 +9,11 @@
 !aio/
 aio/tests/
 !modules/__init__.py
-!docker/aio/build/
+!modules/qobuz/
+!modules/deezer/
+!modules/tidal/
+!modules/spotify/
+!modules/applemusic/
 !docker/aio/bin/
 !docker/aio/make_seed.py
 !docker/aio/settings.house.json

@@ -31,8 +31,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch pinned module sources (modules.lock)
-        run: bash docker/aio/fetch_sources.sh
 
       - uses: docker/setup-buildx-action@v3
 

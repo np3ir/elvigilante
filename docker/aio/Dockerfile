@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # elvigilante-aio: OrpheusDL + abq (best quality across TIDAL/Qobuz/Deezer/Apple Music)
-# with a web page. Build context = repo root; run docker/aio/fetch_sources.sh first.
+# with a web page. Build context = repo root.
 # Multi-arch: linux/amd64 and linux/arm64 (Apple Silicon Macs, ARM NAS).
 # Apple Music works through gamdl 5: this image contains NO Apple software.
 FROM python:3.13-slim-trixie AS app
@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements-core.txt aio/requirements.txt /tmp/req/
-COPY docker/aio/build/modules/applemusic/requirements.txt /tmp/req/applemusic.txt
+COPY modules/applemusic/requirements.txt /tmp/req/applemusic.txt
 RUN python -m venv /app/.venv \
     && /app/.venv/bin/pip install -r /tmp/req/requirements-core.txt -r /tmp/req/requirements.txt -r /tmp/req/applemusic.txt \
     && ln -s /app/.venv/bin/gamdl /usr/local/bin/gamdl \
@@ -22,7 +22,11 @@ COPY tests /app/tests
 COPY *.py pyproject.toml /app/
 COPY aio /app/aio
 COPY modules/__init__.py /app/modules/__init__.py
-COPY docker/aio/build/modules /app/modules
+COPY modules/qobuz /app/modules/qobuz
+COPY modules/deezer /app/modules/deezer
+COPY modules/tidal /app/modules/tidal
+COPY modules/spotify /app/modules/spotify
+COPY modules/applemusic /app/modules/applemusic
 COPY --chmod=0755 docker/aio/bin/abq docker/aio/bin/orpheus /usr/local/bin/
 COPY docker/aio/make_seed.py docker/aio/settings.house.json /tmp/
 # make_seed runs OrpheusDL as root: drop what it leaves (config/, /tmp/orpheus-file-locks)

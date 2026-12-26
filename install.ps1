@@ -80,24 +80,11 @@ function Install-Orpheus {
             }
             Invoke-OrpheusChecked $python @('-c', 'import sys; assert sys.version_info >= (3, 10), "Python 3.10+ required; 3.13 recommended"')
             $steps.Add('Python environment verified')
-            $modules = @(
-                @{ Name='qobuz'; Repo='https://github.com/np3ir/orpheusdl-qobuz.git'; Branch='feat/rate-limit-flac-only' },
-                @{ Name='deezer'; Repo='https://github.com/np3ir/OrpheusDL-deezer.git'; Branch='feat/rate-limit-flac-only' },
-                @{ Name='tidal'; Repo='https://github.com/np3ir/orpheusdl-tidal.git'; Branch='feat/rate-limit-flac-only' },
-                @{ Name='spotify'; Repo='https://github.com/np3ir/orpheusdl-spotify.git'; Branch='codex/flac-only' },
-                @{ Name='applemusic'; Repo='https://github.com/np3ir/orpheusdl-applemusic.git'; Branch='main' }
-            )
-            foreach ($module in $modules) {
-                $destination = Join-Path 'modules' $module.Name
-                if (Test-Path -LiteralPath $destination) {
-                    if (-not (Test-Path -LiteralPath (Join-Path $destination 'interface.py'))) {
-                        throw "$destination already exists but is incomplete; inspect it before retrying."
-                    }
-                    Write-Host "Preserving existing module: $($module.Name)"
-                } else {
-                    Invoke-OrpheusChecked 'git' @('clone', '--recurse-submodules', '-b', $module.Branch, $module.Repo, $destination)
+            foreach ($name in 'qobuz', 'deezer', 'tidal', 'spotify', 'applemusic') {
+                if (-not (Test-Path -LiteralPath (Join-Path 'modules' "$name\interface.py"))) {
+                    throw "modules\$name is missing; run 'git status' and restore it."
                 }
-                $steps.Add("Module ready: $($module.Name)")
+                $steps.Add("Module ready: $name")
             }
             Invoke-OrpheusChecked $python @('-m', 'pip', 'install', '-r', 'requirements-core.txt', '-r', 'modules/applemusic/requirements.txt')
             Invoke-OrpheusChecked $python @('-m', 'pip', 'check')
