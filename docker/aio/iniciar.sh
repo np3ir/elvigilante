@@ -13,19 +13,82 @@ write_env() {  # dir music_dir -> .env with MUSIC_DIR (double quotes, $ doubled 
 
 env_value() {  # dir name
   [ -f "$1/.env" ] || return 0
-  sed -n "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\"]*\)\"\{0,1\}[[:space:]]*$/\1/p" "$1/.env" | tail -1
+  sed -n "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*//p" "$1/.env" | tail -1 | sed "s/[[:space:]]*$//; s/^[\"']//; s/[\"']$//"
 }
+
+set_env() {  # dir name value: single quotes, so compose takes it as typed. Empty value: the line goes.
+  local env=$1/.env value=${3//\'/\\\'}
+  if [ -f "$env" ]; then grep -v "^[[:space:]]*$2[[:space:]]*=" "$env" > "$env.tmp" || true; else : > "$env.tmp"; fi
+  [ -n "$3" ] && printf "%s='%s'\n" "$2" "$value" >> "$env.tmp"
+  mv "$env.tmp" "$env"
+}
+
+mount_list() { mount; }
+
+to_share() {  # //server/share/folder, smb://..., or a share mounted on the Mac -> "server" and "share/folder"
+  local p=${1%/} src target
+  case $p in
+    smb://*) p=//${p#smb://} ;;
+    //*) ;;
+    *) while read -r src _ target _; do
+         case $p/ in "$target"/*) p=$src${p#"$target"}; break ;; esac
+       done < <(mount_list | grep '(smbfs')
+       case $p in //*) ;; *) return 0 ;; esac ;;
+  esac
+  p=${p#//}; local host=${p%%/*} path=${p#*/}
+  host=${host##*@}
+  [ "$path" != "$p" ] && printf '%s\n%s' "$host" "$path"
+}
+
+smb_text_ok() { case $1 in *,*) return 1 ;; esac; }   # a comma ends a mount option
 
 stop_with() { printf '\n%s\nGuia / Guide: %s\n' "$1" "$GUIDE"; exit "$2"; }
 
 pick_folder() {
+  local title=${1:-Elige la carpeta de tu musica / Choose your music folder}
   if [ "$(uname)" = Darwin ]; then
-    osascript -e 'POSIX path of (choose folder with prompt "Elige la carpeta de tu musica / Choose your music folder")' 2>/dev/null
+    osascript -e "POSIX path of (choose folder with prompt \"$title\")" 2>/dev/null
   elif command -v zenity >/dev/null; then
-    zenity --file-selection --directory --title 'Elige la carpeta de tu musica / Choose your music folder' 2>/dev/null
+    zenity --file-selection --directory --title "$title" 2>/dev/null
   else
-    read -r -p 'Carpeta de tu musica / Music folder: ' f && printf '%s' "$f"
+    read -r -p "$title: " f && printf '%s' "$f"
   fi
+}
+
+ask_folders() {  # dir. First time only; MUSIC_DIR is written last, so a half-done answer is asked again
+  local dir=$1 n folder share host path user password videos
+  for n in MUSIC_DIR VIDEO_DIR COMPOSE_FILE COMPOSE_PATH_SEPARATOR SMB_HOST SMB_ADDR SMB_PATH SMB_USER SMB_PASSWORD; do
+    [ -f "$dir/.env" ] && set_env "$dir" "$n" ''
+  done
+  echo 'Elige la carpeta de tu musica... / Choose your music folder...'
+  echo '(carpeta de red / network folder: //servidor/carpeta)'
+  read -r -p 'Carpeta de red, o Enter para elegir una de este equipo / Network folder, or Enter to pick a local one: ' folder
+  [ -n "$folder" ] || folder=$(pick_folder)
+  folder=${folder%/}
+  share=$(to_share "$folder")
+  if [ -n "$share" ]; then
+    host=${share%%$'\n'*}; path=${share#*$'\n'}
+    read -r -p 'Usuario de esa carpeta / User name for that folder: ' user
+    read -r -s -p 'Contrasena (no se ve) / Password (hidden): ' password; echo
+    smb_text_ok "$user" && smb_text_ok "$password" && smb_text_ok "$path" || stop_with "Docker no admite comas en el usuario, la contrasena ni la carpeta de red.
+Docker cannot take commas in the network user, password or folder." 4
+  else
+    [ -n "$folder" ] && [ -d "$folder" ] || stop_with 'No elegiste carpeta. / No folder chosen.' 4
+  fi
+  read -r -p 'Otra carpeta para los videos? (s/N) / A separate folder for videos? (y/N) ' videos
+  case $videos in
+    [sSyY]*)
+      videos=$(pick_folder 'Elige la carpeta de tus videos / Choose your videos folder'); videos=${videos%/}
+      if [ -n "$videos" ] && [ -d "$videos" ] && [ -z "$(to_share "$videos")" ]; then set_env "$dir" VIDEO_DIR "$videos"
+      else echo 'Los videos van con la musica. / Videos go with the music.'; fi ;;
+  esac
+  if [ -n "$share" ]; then
+    set_env "$dir" SMB_HOST "$host"; set_env "$dir" SMB_PATH "$path"
+    set_env "$dir" SMB_USER "$user"; set_env "$dir" SMB_PASSWORD "$password"
+    set_env "$dir" COMPOSE_PATH_SEPARATOR ,; set_env "$dir" COMPOSE_FILE compose.yaml,compose.red.yaml
+    folder=./local-unused
+  fi
+  write_env "$dir" "$folder"
 }
 
 [ -n "${AIO_LAUNCHER_LIB:-}" ] && return 0   # tests load only the functions above
@@ -41,16 +104,22 @@ if ! docker info >/dev/null 2>&1; then
 Docker Desktop is not running. Open it and wait for 'Running'." 3
 fi
 
-if [ -z "$(env_value "$here" MUSIC_DIR)" ]; then
-  echo 'Elige la carpeta de tu musica... / Choose your music folder...'
-  folder=$(pick_folder); folder=${folder%/}
-  [ -n "$folder" ] && [ -d "$folder" ] || stop_with 'No elegiste carpeta. / No folder chosen.' 4
-  write_env "$here" "$folder"
+[ -n "$(env_value "$here" MUSIC_DIR)" ] || ask_folders "$here"
+server=$(env_value "$here" SMB_HOST)
+if [ -n "$server" ]; then
+  # Docker's Linux may not know the computer's name: give it the number when this system can tell it.
+  addr=$(getent ahostsv4 "$server" 2>/dev/null | awk '{print $1; exit}')
+  [ -n "$addr" ] || addr=$(dscacheutil -q host -a name "$server" 2>/dev/null | awk '/^ip_address:/{print $2; exit}')
+  set_env "$here" SMB_ADDR "${addr:-$server}"
 fi
 
 echo 'Buscando la version nueva... / Checking for a new version...'
 docker compose pull || echo '(sin conexion: uso la version que ya tienes / offline: using the version you have)'
-docker compose up -d || stop_with 'No se pudo arrancar. / Could not start.' 5
+# Docker keeps the first connection it made: make it again, in case the password or address changed.
+[ -n "$server" ] && { docker compose down; docker volume rm elvigilante-aio_music_share 2>/dev/null; }
+docker compose up -d || stop_with "No se pudo arrancar. / Could not start.${server:+
+Revisa que $server este encendido y el usuario y la contrasena (borra la linea MUSIC_DIR de .env para que pregunte otra vez).
+Check that $server is on, and the user and password (delete the MUSIC_DIR line in .env to be asked again).}" 5
 
 port=$(env_value "$here" AIO_PORT); url="http://localhost:${port:-8765}"
 for _ in $(seq 1 45); do

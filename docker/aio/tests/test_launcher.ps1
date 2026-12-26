@@ -20,15 +20,35 @@ Copy-Item (Join-Path $here 'compose.yaml') $tmp
 Write-EnvFile -Dir $tmp -MusicDir $tricky
 # compose config prints its result as compose again, where a literal $ is written $$
 $expected = ($tricky -replace '\\', '/') -replace '\$', '$$$$'
-$dockerCmd = if (Get-Command docker -ErrorAction SilentlyContinue) { @('docker') } else { @('wsl', '-d', 'Ubuntu-22.04', '-u', 'root', '--', 'docker') }
+$dockerCmd = @(if (Get-Command docker -ErrorAction SilentlyContinue) { 'docker' } else { @('wsl', '-d', 'Ubuntu-22.04', '-u', 'root', '--', 'docker') })
 $dir = if ($dockerCmd[0] -eq 'wsl') { (& wsl -d Ubuntu-22.04 -u root -- wslpath -a ($tmp -replace '\\', '/')).Trim() } else { $tmp }
 Push-Location $env:SystemRoot
-$json = & $dockerCmd[0] $dockerCmd[1..($dockerCmd.Count - 1)] compose --project-directory $dir -f "$dir/compose.yaml" config --format json 2>$null
+$json = & $dockerCmd[0] $(@($dockerCmd | Select-Object -Skip 1)) compose --project-directory $dir -f "$dir/compose.yaml" config --format json 2>$null
 Pop-Location
 try {
   $src = (($json -join "`n") | ConvertFrom-Json).services.aio.volumes | Where-Object { $_.target -eq '/music' } | ForEach-Object { $_.source }
   if ($src.EndsWith($expected)) { Ok "music folder path survives .env + compose" } else { Bad "path: got '$src', want ...'$expected'" }
 } catch { Bad "compose config failed: $json" }
+Remove-Item -Recurse -Force $tmp
+
+# --- 3: network folders ----------------------------------------------------
+function Get-DriveRoot([string]$Letter) { if ($Letter -eq 'Z') { '\\Servidor\server\Music' } }
+$a = ConvertTo-Share '\\Servidor\server\Music'
+$b = ConvertTo-Share 'Z:\'
+$c = ConvertTo-Share 'Z:\Latin Pop'
+if ($a.Host -eq 'Servidor' -and $a.Path -eq 'server/Music' -and $b.Path -eq 'server/Music' -and
+    $c.Path -eq 'server/Music/Latin Pop' -and -not (ConvertTo-Share 'K:\')) { Ok 'network folders are recognised' }
+else { Bad "share: $($a.Host) $($a.Path) | $($b.Path) | $($c.Path)" }
+if ((Test-SmbText 'p$ a''b') -and -not (Test-SmbText 'a,b')) { Ok 'a comma in the password is refused' } else { Bad 'comma check' }
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("aio-launcher-" + [guid]::NewGuid())
+New-Item -ItemType Directory $tmp | Out-Null
+Set-EnvValue $tmp 'SMB_HOST' 'nas'
+Set-EnvValue $tmp 'SMB_HOST' 'Servidor'
+Set-EnvValue $tmp 'SMB_PASSWORD' 'p$ a''b'
+$lines = @(Get-Content -LiteralPath (Join-Path $tmp '.env') -Encoding UTF8)
+Set-EnvValue $tmp 'SMB_PASSWORD' $null
+if ($lines.Count -eq 2 -and $lines -contains "SMB_PASSWORD='p`$ a\'b'" -and (Get-EnvValue $tmp 'SMB_HOST') -eq 'Servidor' -and
+    -not (Get-EnvValue $tmp 'SMB_PASSWORD')) { Ok '.env lines are replaced and removed' } else { Bad "env: $($lines -join ' | ')" }
 Remove-Item -Recurse -Force $tmp
 
 # --- 2: Docker missing -----------------------------------------------------

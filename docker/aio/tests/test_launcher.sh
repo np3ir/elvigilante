@@ -14,6 +14,16 @@ src=$(docker compose --project-directory "$tmp" -f "$tmp/compose.yaml" config --
 # compose config prints its result as compose again, where a literal $ is written $$
 [ "$src" = "${tricky//\$/\$\$}" ] && ok "music folder path survives .env + compose" || bad "path: got '$src'"
 rm -rf "$tmp"
+[ "$(to_share '//nas/musica/a b')" = $'nas\nmusica/a b' ] && [ "$(to_share 'smb://dj@nas/musica/a b/')" = $'nas\nmusica/a b' ] \
+  && [ -z "$(to_share /home/x/Music)" ] && ok "network folders are recognised" || bad "to_share"
+mount_list() { echo '//dj@nas/musica on /Volumes/musica (smbfs, nodev, nosuid)'; }
+[ "$(to_share /Volumes/musica/Latin)" = $'nas\nmusica/Latin' ] && ok "a share mounted on the Mac is recognised" || bad "mounted share"
+smb_text_ok "p\$ a'b" && ! smb_text_ok 'a,b' && ok "a comma in the password is refused" || bad "comma check"
+tmp=$(mktemp -d); set_env "$tmp" SMB_HOST nas; set_env "$tmp" SMB_HOST Servidor; set_env "$tmp" SMB_PASSWORD "p\$ a'b"
+[ "$(wc -l < "$tmp/.env" | tr -d ' ')" = 2 ] && grep -qxF "SMB_PASSWORD='p\$ a\\'b'" "$tmp/.env" \
+  && [ "$(env_value "$tmp" SMB_HOST)" = Servidor ] && { set_env "$tmp" SMB_PASSWORD ''; [ -z "$(env_value "$tmp" SMB_PASSWORD)" ]; } \
+  && ok ".env lines are replaced and removed" || bad "env: $(cat "$tmp/.env")"
+rm -rf "$tmp"
 fakebin=$(mktemp -d); for c in bash sh dirname cat grep sed mktemp uname printf; do p=$(command -v $c) && ln -s "$p" "$fakebin/$c"; done
 out=$(PATH=$fakebin bash "$here/iniciar.sh" 2>&1); code=$?; rm -rf "$fakebin"
 [ $code -ne 0 ] && echo "$out" | grep -q 'Docker Desktop' && ok "no Docker: plain message, exit $code" || bad "no Docker: exit $code: $out"
