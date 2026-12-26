@@ -153,6 +153,8 @@ The services (Qobuz, Tidal, Deezer, Spotify and Apple Music) now come with the c
 
 Hay **tres versiones** del mismo programa. Todas están en la [última versión publicada](https://github.com/np3ir/orpheusdl/releases/latest).
 
+¿Primera vez? Sigue el **[tutorial paso a paso](docs/TUTORIAL.md)**.
+
 | Versión | Para quién | Cómo se instala |
 |---|---|---|
 | **Windows (original)** | Usas la terminal y quieres todas las opciones | [Paso a paso, aquí abajo](#1-instalar-en-windows-paso-a-paso) |
