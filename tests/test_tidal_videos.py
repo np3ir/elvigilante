@@ -31,7 +31,7 @@ def test_an_artist_is_saved_once_per_artist_folder(tmp_path, monkeypatch, capsys
     assert 'SECRET' not in capsys.readouterr().out
     assert tidal_videos.run(orpheus, ['https://tidal.com/artist/3']) == 0
     assert got == ['1', '2', '2']
-    saved = sorted(p.name for p in (tmp_path / 'Videos' / 'Ola').iterdir())
+    saved = sorted(p.name for p in (tmp_path / 'Videos' / 'O' / 'Ola').iterdir())
     assert len(saved) == 2 and all(n.endswith('.ts') for n in saved)
 
 
@@ -39,6 +39,14 @@ def test_the_chosen_format():
     row = {'id': 7, 'title': 'For Us', 'artist': {'name': 'Ñu'}, 'artists': [{'name': 'Ñu'}, {'name': 'B'}],
            'releaseDate': '2001-05-04T00:00:00.000+0000', 'explicit': True}
     fmt = '{artist_initials}/{artist}/({release_year}) {artists} - {title}{explicit}'
-    assert tidal_videos.place(fmt, row, str) == ['N', 'Ñu', '(2001) Ñu, B - For Us (explicit)']
+    assert tidal_videos.place(None, row, str) == tidal_videos.place(fmt, row, str) == ['N', 'Ñu', '(2001) B ／ Ñu - For Us (explicit)']
     assert tidal_videos.place('{release_year}/({release_year}) {title}', {'id': 7, 'title': 'T'}, str) == ['T']
-    assert tidal_videos.place(None, row, str) == ['Ñu', 'Ñu - For Us']
+
+
+def test_named_as_tiddl_names_them():
+    artists = [{'name': n, 'type': t} for n, t in (('Farruko', 'MAIN'), ('DJ Luian', 'MAIN'), ('Bad Bunny', 'MAIN'),
+                                                   ('Zion', 'FEATURED'))]
+    row = {'id': 1, 'title': 'Why? (feat. Zion) (feat. Bad Bunny)', 'version': 'Live', 'artist': {'name': 'Bad Bunny'}, 'artists': artists,
+           'releaseDate': '2017-01-02'}
+    assert tidal_videos.place(None, row, str) == [
+        'B', 'Bad Bunny', '(2017) Bad Bunny ／ DJ Luian ／ Farruko & others - Why？ (Live)']

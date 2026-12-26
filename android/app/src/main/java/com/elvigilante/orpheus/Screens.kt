@@ -295,8 +295,8 @@ private val VIDEO_SAMPLE = mapOf("artist" to "Coldplay", "artists" to "Coldplay,
     "release_year" to "2021", "release_date" to "2021-09-30", "explicit" to " (explicit)")
 
 /** The named ones are in naming.py. */
-private val VIDEO_FOLDERS = listOf("" to "{artist}", "letter" to "{artist_initials}/{artist}", "year" to "{release_year}/{artist}", "none" to "")
-private val VIDEO_NAMES = listOf("" to "{artist} - {title}", "year" to "({release_year}) {artists} - {title}",
+private val VIDEO_FOLDERS = listOf("" to "{artist_initials}/{artist}", "artist" to "{artist}", "year" to "{release_year}/{artist}", "none" to "")
+private val VIDEO_NAMES = listOf("" to "({release_year}) {artists} - {title}", "artist_title" to "{artist} - {title}",
     "title" to "{title}", "date" to "{release_date} {artist} - {title}")
 
 /** What each piece puts, for the owner. */

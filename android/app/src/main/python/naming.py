@@ -19,10 +19,10 @@ NAMES = {
     'pc': '{disc_number}-{track_number}. {name}{explicit}',
 }
 # The same for videos; the pieces are those of utils/tidal_videos.py.
-VIDEO_FOLDERS = {'': '{artist}', 'letter': '{artist_initials}/{artist}', 'year': '{release_year}/{artist}', 'none': ''}
+VIDEO_FOLDERS = {'': '{artist_initials}/{artist}', 'artist': '{artist}', 'year': '{release_year}/{artist}', 'none': ''}
 VIDEO_NAMES = {
-    '': '{artist} - {title}',
-    'year': '({release_year}) {artists} - {title}{explicit}',
+    '': '({release_year}) {artists} - {title}{explicit}',
+    'artist_title': '{artist} - {title}',
     'title': '{title}',
     'date': '{release_date} {artist} - {title}',
 }

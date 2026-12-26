@@ -182,8 +182,8 @@ class Orpheus:
                 "track_filename_format": "{track_number}. {artist} - {name}",
                 "playlist_track_filename_format": "",
                 "single_full_path_format": "{artist} - {name}",
-                # Videos: {artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}
-                "video_format": "{artist}/{artist} - {title}",
+                # Videos, named as tiddl-elvigilante does: {artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}
+                "video_format": "{artist_initials}/{artist}/({release_year}) {artists} - {title}{explicit}",
                 "metadata_separator": ", ",
                 "filename_separator": "",
                 "split_metadata": False,

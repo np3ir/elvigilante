@@ -57,7 +57,7 @@ add('https://tidal.com/browse/video/1', 'hifi')
 ended = worker.work(store, phone)
 show([ended, phone.saved, state()['state'], state()['quality'], state()['info']['saved'], '/v/low.m3u8' in asked])
 ''')
-    assert got == ['empty', {'Ola/Ola - Clip 1.mp4': 'ONETWO'}, 'done', 'video', 'Movies/OrpheusDL/Ola', False]
+    assert got == ['empty', {'O/Ola/Ola - Clip 1.mp4': 'ONETWO'}, 'done', 'video', 'Movies/OrpheusDL/O/Ola', False]
 
 
 def test_an_artist_brings_only_videos_and_asks_first(tmp_path):
@@ -71,7 +71,7 @@ worker.work(store, phone)
 worker.work(store, phone)
 show([asked_first, sorted(phone.saved), state()['tracks_new'], state()['info']['songs']])
 ''')
-    assert got == ['needs_ok', ['Ola/Ola - Clip 1.mp4', 'Ola/Ola - Clip 2.mp4'], 2, 2]
+    assert got == ['needs_ok', ['O/Ola/Ola - Clip 1.mp4', 'O/Ola/Ola - Clip 2.mp4'], 2, 2]
 
 
 def test_a_playlist_brings_its_videos_and_a_phone_that_cannot_wrap_keeps_the_ts(tmp_path):
@@ -86,7 +86,7 @@ worker.start(store, request, 'folder')
 worker.work(store, phone)
 show([sorted(phone.saved), state()['state']])
 ''')
-    assert got == [['Ola/Ola - Clip 1.ts'], 'done']
+    assert got == [['O/Ola/Ola - Clip 1.ts'], 'done']
 
 
 def test_other_services_and_albums_have_no_videos(tmp_path):
@@ -111,7 +111,7 @@ def test_the_chosen_folders_and_name(tmp_path):
     got = run(tmp_path, VIDEOS + '''
 import naming
 answers['videos/1'] = video(1, 'Clip 1', releaseDate='2001-05-04', artists=[{'name': 'Ola'}, {'name': 'Mar'}])
-naming.choose_videos('letter', 'year')
+naming.choose_videos('', '')
 add('https://tidal.com/video/1')
 worker.work(store, phone)
 naming.choose_videos('none', '{title} {release_date}')
@@ -119,4 +119,4 @@ add('https://tidal.com/video/2')
 worker.work(store, phone)
 show([sorted(phone.saved), state()['info']['saved']])
 ''')
-    assert got == [['/Clip 2.mp4', 'O/Ola/(2001) Ola, Mar - Clip 1.mp4'], 'Movies/OrpheusDL']
+    assert got == [['/Clip 2.mp4', 'O/Ola/(2001) Mar ／ Ola - Clip 1.mp4'], 'Movies/OrpheusDL']

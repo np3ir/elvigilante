@@ -29,7 +29,7 @@ Google lo explica [aquí](https://developer.android.com/developer-verification/g
 Acepta canciones, álbumes, playlists y artistas. Los sellos, solo con enlaces de Qobuz.
 
 **Videos (solo TIDAL):** elige **Videos** y pega el enlace de un artista o una playlist para bajar sus videos. El enlace de un
-video se baja como video sin elegir nada. Se guardan en `Movies/OrpheusDL`, una carpeta por artista (o en `Videos` dentro de tu carpeta). En **Dónde y cómo guardar** puedes elegir otra carpeta para los videos, sus carpetas y el nombre del archivo.
+video se baja como video sin elegir nada. Se guardan en `Movies/OrpheusDL`, en carpetas por letra y artista (o en `Videos` dentro de tu carpeta). En **Dónde y cómo guardar** puedes elegir otra carpeta para los videos, sus carpetas y el nombre del archivo.
 Para actualizar, instala el `.apk` nuevo encima: tus cuentas y tu música se quedan.
 
 ### Aviso
@@ -65,7 +65,7 @@ Google explains it [here](https://developer.android.com/developer-verification/g
 It takes tracks, albums, playlists and artists. Labels, only from Qobuz links.
 
 **Videos (TIDAL only):** choose **Videos** and paste an artist or playlist link to get its videos. A video link downloads
-the video whatever is chosen. They are saved in `Movies/OrpheusDL`, one folder per artist (or in `Videos` inside your folder). **Where and how to save** lets you choose another folder for videos, their folders and the file name.
+the video whatever is chosen. They are saved in `Movies/OrpheusDL`, in folders by letter and artist (or in `Videos` inside your folder). **Where and how to save** lets you choose another folder for videos, their folders and the file name.
 To update, install the new `.apk` on top: your accounts and music stay.
 
 ### Warning

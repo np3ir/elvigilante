@@ -19,20 +19,55 @@ KINDS = ('video', 'artist', 'playlist')
 _PAGE = 100
 
 # Where a video goes inside its folder: pieces in braces, a slash opens another folder. The same everywhere.
-DEFAULT_FORMAT = '{artist}/{artist} - {title}'
-FOLDERS = ('{artist}', '{artist_initials}/{artist}', '{release_year}/{artist}', '')
-NAMES = ('{artist} - {title}', '({release_year}) {artists} - {title}{explicit}', '{title}', '{release_date} {artist} - {title}')
+# The default names them as tiddl-elvigilante does, so a library made with it stays one.
+DEFAULT_FORMAT = '{artist_initials}/{artist}/({release_year}) {artists} - {title}{explicit}'
+FOLDERS = ('{artist_initials}/{artist}', '{artist}', '{release_year}/{artist}', '')
+NAMES = ('({release_year}) {artists} - {title}{explicit}', '{artist} - {title}', '{title}', '{release_date} {artist} - {title}')
 PIECES = ('artist', 'artists', 'artist_initials', 'title', 'release_year', 'release_date', 'explicit')
 _PIECE = re.compile(r'\{(\w+)\}')
+_GUEST_WORDS = (r"f(?:ea)?t(?:\.|uring)?|with|w/|starring|guest(?: vocals:?)?|vocals?(?::| by)|prod(?:\.|uced by)|"
+                r"(?:remix|edit|mix) by|vs\.?|x|×|pres(?:en)?t(?:s|a|e)?|collab(?:oration)?|con|junto a|y|"
+                r"col(?:\.|aboraci[oó]n)?|invitado|voz(?: de)?|producido por|remix de|mit|avec|et")
+_GUESTS = re.compile(r"(?:\s*[\(\[\{]\s*(?:" + _GUEST_WORDS + r")\s+([^)\}\]]+?)\s*[\)\]\}])"
+                     r"|(?:\s+[-\u2013]\s+\s*(?:" + _GUEST_WORDS + r")\s+(.*))"
+                     r"|(?:\s+f(?:ea)?t(?:\.|uring)?\s+(.*))", re.IGNORECASE)
+
+
+def _plain(text):
+    return ''.join(c for c in unicodedata.normalize('NFKD', text.strip().lower()) if not unicodedata.combining(c))
+
+
+def _without_known_guests(title, artists):
+    """'Song (feat. B)' is 'Song' when B is already among the artists."""
+    known = [_plain(a) for a in artists]
+
+    def drop(match):
+        guests = next((g for g in match.groups() if g), '')
+        parts = re.split(r'\s*(?:,|&|\+| and | y | et | und | con | with )\s*', guests, flags=re.IGNORECASE)
+        new = [p.strip() for p in parts if _plain(p) and _plain(p) not in known
+               and not any(re.search(rf'\b{re.escape(_plain(p))}\b', k) for k in known)]
+        if not new:
+            return ''
+        return match[0] if len(new) == len(parts) else match[0].replace(guests, ', '.join(new))
+
+    return _GUESTS.sub(drop, title).strip()
 
 
 def place(chosen, row, clean):
     """[folder, ..., file name without extension] for a video. `clean` makes one name safe on this system."""
-    artist = artist_of(row) or 'Unknown'
-    first = unicodedata.normalize('NFKD', artist[:1]).encode('ascii', 'ignore').decode().upper()
+    from utils.strings import dedup_artists, get_alpha_bucket, sanitize_filename
+
+    credited = row.get('artists') or []
+    main = sorted(dedup_artists([a.get('name') for a in credited if a.get('type') in ('MAIN', None) and a.get('name')]))
+    featured = sorted(dedup_artists([a.get('name') for a in credited if a.get('type') == 'FEATURED' and a.get('name')], exclude=main))
+    every = main + featured
+    artist = artist_of(row) or (main[0] if main else 'Unknown')
+    title = _without_known_guests(row.get('title') or '', every) or str(row.get('id'))
+    if row.get('version'):
+        title += f" ({row['version']})"
     date = str(row.get('releaseDate') or row.get('streamStartDate') or '')[:10]
-    values = {'artist': artist, 'artists': ', '.join(a.get('name') or '' for a in row.get('artists') or []) or artist,
-              'artist_initials': first if first.isalpha() else '#', 'title': title_of(row) or str(row.get('id')),
+    values = {'artist': artist, 'artists': ' / '.join(every[:3]) + (' & others' if len(every) > 3 else '') or artist,
+              'artist_initials': get_alpha_bucket(artist), 'title': title,
               'release_year': date[:4], 'release_date': date, 'explicit': ' (explicit)' if row.get('explicit') else ''}
 
     def fill(part):
@@ -41,10 +76,13 @@ def place(chosen, row, clean):
         part = re.sub(r'[(\[]\s*\0\s*[)\]]', '\0', part)
         part = re.sub(r'[\s._-]*\0[\s._-]*$', '', part)
         part = re.sub(r'\0[\s._-]*', '', part)
-        return _PIECE.sub(lambda m: values.get(m[1], ''), part).strip()
+        return re.sub(r'\s+', ' ', _PIECE.sub(lambda m: values.get(m[1], ''), part)).strip().rstrip('. ')
+
+    def safe(part, reserve=0):
+        return clean(sanitize_filename(part, max_len=255, reserve_bytes=reserve))
 
     *folders, name = (chosen or DEFAULT_FORMAT).split('/')
-    return [clean(f) for f in map(fill, folders) if f.strip(' .')] + [clean(fill(name) or values['title'])]
+    return [safe(f) for f in map(fill, folders) if f] + [safe(fill(name) or title, 24)]
 
 
 def both(es, en):
@@ -168,7 +206,7 @@ def run(orpheus, links, out=None):
         print('TIDAL: sign in first (orpheus <any TIDAL link>).')
         return 1
     ffmpeg = shutil.which(settings.get('codec_conversion', {}).get('ffmpeg_path') or 'ffmpeg')
-    failed, taken = 0, set()
+    failed = 0
     for link in links:
         found = parse(link)
         try:
@@ -182,9 +220,6 @@ def run(orpheus, links, out=None):
         print(f'{title}: {len(rows)} video(s) -> {out}')
         for n, row in enumerate(rows, 1):
             stem = os.path.join(out, *place(chosen, row, sanitise_name))
-            if stem.lower() in taken:  # two videos called the same
-                stem += f" ({row['id']})"
-            taken.add(stem.lower())
             label = f'[{n}/{len(rows)}] {artist_of(row)} - {title_of(row)}'
             if os.path.exists(stem + '.mp4') or os.path.exists(stem + '.ts'):
                 print(f'{label}: already there')

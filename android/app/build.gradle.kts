@@ -19,8 +19,8 @@ android {
         applicationId = "com.elvigilante.orpheus"
         minSdk = 29
         targetSdk = 34  // API 35 limits background downloads to 6 hours a day
-        versionCode = 19
-        versionName = "2.2.0"
+        versionCode = 20
+        versionName = "2.2.1"
         ndk {
             // -PtestAbi=x86_64 builds for the emulator; the phone build is arm64 only
             abiFilters += (findProperty("testAbi") as String?) ?: "arm64-v8a"

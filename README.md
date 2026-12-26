@@ -120,9 +120,9 @@ orpheus videos "https://tidal.com/artist/33005"
 orpheus "https://tidal.com/browse/video/VIDEO_ID"
 ```
 
-They are saved in your download folder, in `Videos\<artist>`. ffmpeg makes them `.mp4`; without it they stay `.ts`.
+They are saved in your download folder, in `Videos\<letter>\<artist>`, named `(year) artists - title`. ffmpeg makes them `.mp4`; without it they stay `.ts`.
 To change the place and the names, in `config/settings.json`: `general.video_download_path` (empty = `Videos` inside your download folder) and
-`formatting.video_format` (default `{artist}/{artist} - {title}`; pieces: `{artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}`). `-o <folder>` changes it once.
+`formatting.video_format` (default `{artist_initials}/{artist}/({release_year}) {artists} - {title}{explicit}`, as tiddl-elvigilante names them; pieces: `{artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}`). `-o <folder>` changes it once.
 
 ### Update to the latest version
 
@@ -240,9 +240,9 @@ orpheus videos "https://tidal.com/artist/33005"
 orpheus "https://tidal.com/browse/video/ID_DEL_VIDEO"
 ```
 
-Se guardan en tu carpeta de descargas, en `Videos\<artista>`. Con ffmpeg quedan en `.mp4`; sin él, en `.ts`.
+Se guardan en tu carpeta de descargas, en `Videos\<letra>\<artista>`, con el nombre `(año) artistas - título`. Con ffmpeg quedan en `.mp4`; sin él, en `.ts`.
 Para cambiar el sitio y los nombres, en `config/settings.json`: `general.video_download_path` (vacío = `Videos` dentro de tu carpeta de descargas) y
-`formatting.video_format` (por defecto `{artist}/{artist} - {title}`; piezas: `{artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}`). `-o <carpeta>` lo cambia una vez.
+`formatting.video_format` (por defecto `{artist_initials}/{artist}/({release_year}) {artists} - {title}{explicit}`, igual que tiddl-elvigilante; piezas: `{artist} {artists} {artist_initials} {title} {release_year} {release_date} {explicit}`). `-o <carpeta>` lo cambia una vez.
 
 ### Actualizar a la última versión
 
