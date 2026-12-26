@@ -37,32 +37,52 @@ def _plain(text):
     return ''.join(c for c in unicodedata.normalize('NFKD', text.strip().lower()) if not unicodedata.combining(c))
 
 
-def _without_known_guests(title, artists):
-    """'Song (feat. B)' is 'Song' when B is already among the artists."""
+# "feat." says for sure that a name follows; "con" or "with" may be part of the title, so their names are only
+# removed when the video already credits them.
+_SURE = re.compile(r'[\s\(\[\{\-\u2013]*f(?:ea)?t(?:\.|uring)?\s', re.IGNORECASE)
+
+
+def _split_guests(title, artists):
+    """('Song', ['B']) for 'Song (feat. B)': artists are named among the artists, never in the title.
+    B is not repeated when already credited."""
     known = [_plain(a) for a in artists]
+    found = []
+
+    def credited(name):
+        return name in known or any(re.search(rf'\b{re.escape(name)}\b', k) for k in known)
 
     def drop(match):
         guests = next((g for g in match.groups() if g), '')
-        parts = re.split(r'\s*(?:,|&|\+| and | y | et | und | con | with )\s*', guests, flags=re.IGNORECASE)
-        new = [p.strip() for p in parts if _plain(p) and _plain(p) not in known
-               and not any(re.search(rf'\b{re.escape(_plain(p))}\b', k) for k in known)]
+        if credited(_plain(guests)):  # 'Tyler, The Creator' is one name
+            return ''
+        # '6 Ft. 7 Ft.' is a title, not a guest
+        sure = _SURE.match(match[0]) and not title[:match.start()].rstrip()[-1:].isdigit()
+        parts = [p.strip() for p in re.split(r'\s*(?:,|&|\+| and | y | et | und | con | with )\s*', guests, flags=re.IGNORECASE)]
+        new = [p for p in parts if p and not credited(_plain(p))]
+        if sure:
+            found.extend(new)
+            return ''
         if not new:
             return ''
         return match[0] if len(new) == len(parts) else match[0].replace(guests, ', '.join(new))
 
-    return _GUESTS.sub(drop, title).strip()
+    return _GUESTS.sub(drop, title).strip(), found
 
 
-def place(chosen, row, clean):
-    """[folder, ..., file name without extension] for a video. `clean` makes one name safe on this system."""
+def place(chosen, row, clean, move_guests=True):
+    """[folder, ..., file name without extension] for a video. `clean` makes one name safe on this system.
+    Without `move_guests`, a guest not credited stays in the title, as tiddl-elvigilante leaves it."""
     from utils.strings import dedup_artists, get_alpha_bucket, sanitize_filename
 
     credited = row.get('artists') or []
     main = sorted(dedup_artists([a.get('name') for a in credited if a.get('type') in ('MAIN', None) and a.get('name')]))
     featured = sorted(dedup_artists([a.get('name') for a in credited if a.get('type') == 'FEATURED' and a.get('name')], exclude=main))
-    every = main + featured
     artist = artist_of(row) or (main[0] if main else 'Unknown')
-    title = _without_known_guests(row.get('title') or '', every) or str(row.get('id'))
+    title, guests = _split_guests(row.get('title') or '', main + featured)
+    if not move_guests and guests:
+        title, guests = row['title'].strip(), []
+    title = title or str(row.get('id'))
+    every = main + sorted(dedup_artists(featured + guests, exclude=main))
     if row.get('version'):
         title += f" ({row['version']})"
     date = str(row.get('releaseDate') or row.get('streamStartDate') or '')[:10]
@@ -221,7 +241,9 @@ def run(orpheus, links, out=None):
         for n, row in enumerate(rows, 1):
             stem = os.path.join(out, *place(chosen, row, sanitise_name))
             label = f'[{n}/{len(rows)}] {artist_of(row)} - {title_of(row)}'
-            if os.path.exists(stem + '.mp4') or os.path.exists(stem + '.ts'):
+            # also under the name tiddl-elvigilante gave it
+            old = os.path.join(out, *place(chosen, row, sanitise_name, move_guests=False))
+            if any(os.path.exists(path + end) for path in (stem, old) for end in ('.mp4', '.ts')):
                 print(f'{label}: already there')
                 continue
             try:

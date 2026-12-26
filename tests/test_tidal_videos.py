@@ -50,3 +50,18 @@ def test_named_as_tiddl_names_them():
            'releaseDate': '2017-01-02'}
     assert tidal_videos.place(None, row, str) == [
         'B', 'Bad Bunny', '(2017) Bad Bunny ／ DJ Luian ／ Farruko & others - Why？ (Live)']
+
+
+def test_guests_named_in_the_title_go_to_the_artists():
+    def named(title, *artists):
+        row = {'id': 1, 'title': title, 'artist': {'name': 'A'}, 'releaseDate': '2020',
+               'artists': [{'name': n, 'type': 'MAIN'} for n in ('A', *artists)]}
+        return tidal_videos.place('{artists} - {title}', row, str)[0]
+
+    assert named('Song (feat. B)') == named('Song ft. B') == named('Song - Featuring B') == named('Song [Ft B]') == 'A ／ B - Song'
+    assert named('Song (feat. B & C) (Live)') == 'A ／ B ／ C - Song (Live)'
+    assert named('Song (con B)', 'B') == 'A ／ B - Song'
+    assert named('Song (Con Banda)') == 'A - Song (Con Banda)'
+    assert named('6 Ft. 7 Ft.') == 'A - 6 Ft. 7 Ft'
+    row = {'id': 1, 'title': 'Song (feat. B)', 'artist': {'name': 'A'}, 'artists': [{'name': 'A', 'type': 'MAIN'}]}
+    assert tidal_videos.place('{artists} - {title}', row, str, move_guests=False) == ['A - Song (feat. B)']
