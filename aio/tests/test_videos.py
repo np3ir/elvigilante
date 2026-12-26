@@ -105,3 +105,13 @@ def test_the_lyrics_folder_follows_its_mount(dirs, tmp_path, own, saved, expecte
     create_app(data_dir=data, music_dir=music, abq_cmd=['x'], lyrics_dir=lyrics)
     got = json.loads(path.read_text(encoding='utf-8'))['global']['artist_best_quality']['lyrics_folder']
     assert got == (str(lyrics) if expected == 'own' else expected)
+
+
+def test_a_single_video_link_is_a_video_job_whatever_the_quality(tmp_path):
+    queue = JobQueue(['false'], tmp_path, tmp_path / 'logs', tmp_path / 'stage', tmp_path,
+                     recover=lambda *a, **k: None, videos_cmd=[sys.executable, '-c', 'print()'])
+    try:
+        assert queue.get(queue.submit('https://tidal.com/video/562643211', 'hires')).quality == 'video'
+        assert queue.get(queue.submit('https://tidal.com/browse/track/1', 'hires')).quality == 'hires'
+    finally:
+        queue.close()
