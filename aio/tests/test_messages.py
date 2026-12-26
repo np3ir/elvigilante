@@ -41,3 +41,8 @@ def test_a_bilingual_message_shows_one_half():
 ])
 def test_progress(line, es, en):
     assert (messages.progress(line, 'es'), messages.progress(line, 'en')) == (es, en)
+
+
+def test_tidal_sign_in():
+    assert messages.summary('TIDAL: sign in first (orpheus <any TIDAL link>).', 'es') == 'TIDAL: primero conecta tu cuenta en Cuentas.'
+    assert messages.summary('TIDAL: sign in first (orpheus <any TIDAL link>).', 'en') == 'TIDAL: connect your account in Accounts first.'

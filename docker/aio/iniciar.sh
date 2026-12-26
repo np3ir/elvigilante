@@ -18,6 +18,8 @@ env_value() {  # dir name
 
 set_env() {  # dir name value: single quotes, so compose takes it as typed. Empty value: the line goes.
   local env=$1/.env value=${3//\'/\\\'}
+  local -; umask 077   # .env holds the share password: only its owner reads it
+  rm -f "$env.tmp"
   if [ -f "$env" ]; then grep -v "^[[:space:]]*$2[[:space:]]*=" "$env" > "$env.tmp" || true; else : > "$env.tmp"; fi
   [ -n "$3" ] && printf "%s='%s'\n" "$2" "$value" >> "$env.tmp"
   mv "$env.tmp" "$env"

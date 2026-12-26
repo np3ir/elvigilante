@@ -96,7 +96,7 @@ def test_without_own_folder_nothing_changes(dirs):
 
 
 @pytest.mark.parametrize('own, saved, expected', [
-    (True, '', 'own'), (False, '/lyrics', ''), (False, 'elsewhere', 'elsewhere')])
+    (True, '', 'own'), (False, '/lyrics', ''), (False, '.', '.')])
 def test_the_lyrics_folder_follows_its_mount(dirs, tmp_path, own, saved, expected):
     data, music = dirs
     path = data / 'config' / 'settings.json'
@@ -130,3 +130,17 @@ def test_the_lyrics_result_stays_in_the_summary(tmp_path):
         assert job.summary == 'Done.\n' + line
     finally:
         queue.close()
+
+
+def test_broken_settings_do_not_stop_the_page(dirs, tmp_path):
+    data, music = dirs
+    (data / 'config' / 'settings.json').write_text('{broken', encoding='utf-8')
+    create_app(data_dir=data, music_dir=music, abq_cmd=['x'], videos_dir=tmp_path / 'v', lyrics_dir=tmp_path / 'l')
+
+
+def test_a_lyrics_folder_that_is_not_there_is_turned_off(dirs, tmp_path):
+    data, music = dirs
+    path = data / 'config' / 'settings.json'
+    path.write_text(json.dumps({'global': {'artist_best_quality': {'lyrics_folder': str(music / 'no-such-folder')}}}), encoding='utf-8')
+    create_app(data_dir=data, music_dir=music, abq_cmd=['x'])
+    assert json.loads(path.read_text(encoding='utf-8'))['global']['artist_best_quality']['lyrics_folder'] == ''

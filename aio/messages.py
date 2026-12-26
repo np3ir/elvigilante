@@ -38,6 +38,7 @@ _RULES = [
     (r'^Mixes only exist on Tidal\.', 'Los mixes solo existen en TIDAL.', None),
     (r'^Unrecognised service in URL netloc: ', 'Servicio no reconocido en el enlace: ', None),
     (r'^Could not extract an? (\w+) id from: ', r'No se pudo leer el identificador (\1) de: ', None),
+    (r'^TIDAL: sign in first .*', 'TIDAL: primero conecta tu cuenta en Cuentas.', 'TIDAL: connect your account in Accounts first.'),
     (r'^could not start abq: ', 'no se pudo iniciar la descarga: ', None),
 ]
 _LYRICS = re.compile(r'\[lyrics\] saved (\d+) synced \(\.lrc\) \+ (\d+) plain \(\.txt\) in .*; '
@@ -61,6 +62,8 @@ def _line(line, es):
     for pattern, spanish, english in _RULES:
         if es:
             line = re.sub(pattern, spanish, line)
+        elif english:
+            line = re.sub(pattern, english, line)
     return line
 
 

@@ -98,14 +98,19 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     def place_lyrics():
         """Lyrics are saved only when they have their own folder."""
         saved = settings_of('artist_best_quality').get('lyrics_folder') or ''
-        wanted = str(lyrics_dir) if lyrics_dir else '' if saved and Path(saved) == Path('/lyrics') else saved
+        # Without its mount, only a folder that really is there is kept (and never the unused mount).
+        keep = saved and Path(saved) != Path('/lyrics') and Path(saved).is_dir()
+        wanted = str(lyrics_dir) if lyrics_dir else saved if keep else ''
         if wanted != saved:
             settingsfile.update(settings_path, lambda s: s.setdefault('global', {})
                                 .setdefault('artist_best_quality', {}).update(lyrics_folder=wanted))
 
     if settings_path.exists():
-        place_videos()
-        place_lyrics()
+        try:
+            place_videos()
+            place_lyrics()
+        except (OSError, ValueError):
+            pass                      # unreadable settings: the page must still open
 
     def abq_settings() -> dict:
         return settings_of('artist_best_quality')
