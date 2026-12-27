@@ -47,3 +47,5 @@ button.secondary { margin:0 .5rem .3rem 0; padding:.35rem .9rem; font-weight:400
 .update[hidden] { display:none; }
 #search { margin-top:.9rem; }
 .jobs button.remove { float:right; margin:0; padding:.1rem .6rem; background:transparent; color:var(--muted); border:1px solid var(--line); font-size:1.1rem; }
+
+button[data-kind][aria-pressed="false"] { background: transparent; color: inherit; border: 1px solid currentColor; }
