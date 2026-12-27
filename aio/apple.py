@@ -27,10 +27,22 @@ def _enter(auth_path: Path, email: str, password: str, get_code) -> bool:
     return asyncio.run(enter())
 
 
+def _explain(error: Exception, secrets) -> str:
+    """The reason to show: gamdl's own messages carry no credentials; anything else, only its kind."""
+    kind = type(error).__name__
+    if not any(c.__name__ == 'GamdlError' for c in type(error).__mro__):
+        return kind
+    text = str(error)
+    for secret in filter(None, secrets):
+        text = text.replace(secret, '***')
+    return f'{kind}: {text}'[:300]
+
+
 class _Attempt:
     """One sign-in. `news` gets 'challenge' when Apple wants a code, then the result."""
 
-    def __init__(self, work, code_wait):
+    def __init__(self, work, code_wait, secrets=()):
+        self.reason, self._secrets = '', list(secrets)
         self.news, self._codes, self._wait = queue.Queue(), queue.Queue(), code_wait
         self.wants_code = False
         self.thread = threading.Thread(target=self._run, args=(work,), daemon=True)
@@ -39,7 +51,9 @@ class _Attempt:
     def _run(self, work):
         try:
             result = work(self._code)
-        except Exception:      # gamdl's reasons may carry account details: only "error" leaves here
+        except Exception as e:
+            self.reason = _explain(e, self._secrets)
+            print(f'Apple sign-in failed: {self.reason}', flush=True)      # docker compose logs
             result = 'error'
         self.wants_code = False
         self.news.put(result)
@@ -55,6 +69,7 @@ class _Attempt:
             self.wants_code = False
 
     def send(self, code: str):
+        self._secrets.append(code)
         self._codes.put(code)
 
 
@@ -69,6 +84,11 @@ class Apple:
         self._lock_wait, self._code_wait = lock_wait, code_wait
         self._attempt = None
         self._one = threading.Lock()
+
+    @property
+    def reason(self) -> str:
+        """Why the last sign-in failed, or ''."""
+        return self._attempt.reason if self._attempt else ''
 
     def status(self) -> str:
         """logged_out | logged_in"""
@@ -93,7 +113,8 @@ class Apple:
             if self._attempt and self._attempt.thread.is_alive():
                 self._attempt.send('')           # gives up the one still waiting for its code
                 self._attempt.thread.join(30)
-            self._attempt = _Attempt(lambda get_code: self._work(email, password, get_code), self._code_wait)
+            self._attempt = _Attempt(lambda get_code: self._work(email, password, get_code), self._code_wait,
+                                     (apple_id, email, password))
             return self._news()
 
     def challenge(self, code: str) -> str:

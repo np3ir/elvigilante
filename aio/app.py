@@ -419,13 +419,17 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     def apple_status():
         return {'state': app.state.apple.status()}
 
+    def apple_answer(state: str) -> dict:
+        reason = app.state.apple.reason if state == 'error' else ''
+        return {'state': state, 'detail': reason} if reason else {'state': state}
+
     @app.post('/api/apple/login')
     def apple_login(body: dict):
-        return {'state': app.state.apple.login(str(body.get('apple_id') or ''), str(body.get('password') or ''))}
+        return apple_answer(app.state.apple.login(str(body.get('apple_id') or ''), str(body.get('password') or '')))
 
     @app.post('/api/apple/challenge')
     def apple_challenge(body: dict):
-        return {'state': app.state.apple.challenge(str(body.get('code') or ''))}
+        return apple_answer(app.state.apple.challenge(str(body.get('code') or '')))
 
     return app
 

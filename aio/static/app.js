@@ -171,7 +171,8 @@ if (page === 'cuentas') {
 }
 
 if (page === 'apple') {
-  const appleProblem = state => ({ busy: T.apple_busy, no_subscription: T.apple_no_subscription })[state] || T.login_error;
+  const appleProblem = ({ state, detail }) => ({ busy: T.apple_busy, no_subscription: T.apple_no_subscription })[state]
+    || (detail ? `${T.login_error} (${detail})` : T.login_error);
   async function refreshApple() {
     const { data } = await api('GET', '/api/apple');
     const b = $('#apple-status');
@@ -187,7 +188,7 @@ if (page === 'apple') {
     btn.disabled = false; form.password.value = '';
     if (r.data.state === 'challenge') { say(msg, ''); $('#apple-code').hidden = false; $('#apple-code input').focus(); }
     else if (r.data.state === 'ok') say(msg, T.saved_ok, 'good');
-    else { say(msg, appleProblem(r.data.state), 'bad'); $('#apple-code').hidden = true; }
+    else { say(msg, appleProblem(r.data), 'bad'); $('#apple-code').hidden = true; }
     refreshApple();
   });
   $('#apple-code').addEventListener('submit', async ev => {
@@ -199,7 +200,7 @@ if (page === 'apple') {
     if (r.data.state !== 'challenge') form.hidden = true;
     if (r.data.state === 'ok') say(msg, T.saved_ok, 'good');
     else if (r.data.state === 'challenge') say(msg, T.code_label);
-    else say(msg, appleProblem(r.data.state), 'bad');
+    else say(msg, appleProblem(r.data), 'bad');
     refreshApple();
   });
 }
