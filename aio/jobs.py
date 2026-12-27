@@ -43,7 +43,7 @@ def check_url(url: str) -> str:
 
 def extract_links(text: str) -> list[str]:
     """Every link of a pasted list, in order and once: "abq", ";" and the like are left out."""
-    found = re.findall(r'https?://[^\s;"\'<>]+', text or '')
+    found = re.findall(r'https?://(?:(?!,\s*https?://)[^\s;"\'<>])+', text or '')
     return list(dict.fromkeys(link.rstrip(',.)') for link in found))
 
 
@@ -82,8 +82,9 @@ class JobQueue:
         jobs = [Job(uuid.uuid4().hex[:12], url,   # a single video, like `orpheus <link>`
                     VIDEOS if (tidal_videos.parse(url) or ('',))[0] == 'video' else quality) for url in urls]
         with self._cv:
-            if len(jobs) > 1 and not any(j.state in ('queued', 'running', 'cancelling') for j in self._jobs.values()):
-                self._jobs.clear()                # a new list, a new count
+            if not any(j.state in ('queued', 'running', 'cancelling') for j in self._jobs.values()):
+                # a new list starts a new count; single links keep the last 20
+                self._jobs = {} if len(jobs) > 1 else dict(list(self._jobs.items())[-20:])
             for job in jobs:
                 self._jobs[job.id] = job
                 self._pending.append(job.id)
@@ -112,7 +113,8 @@ class JobQueue:
     # -- on disk: a long list must survive a restart --------------------------
     def _save(self):
         rows = [{'id': j.id, 'url': j.url, 'quality': j.quality, 'state': j.state, 'summary': j.summary}
-                for j in list(self._jobs.values())]
+                for j in sorted(self._jobs.values(),   # waiting ones last, in the order they will run
+                                key=lambda j: self._pending.index(j.id) + 1 if j.id in self._pending else 0)]
         try:
             self.config_dir.mkdir(parents=True, exist_ok=True)
             settingsfile.write_json(self.queue_file, {'jobs': rows})
@@ -136,7 +138,8 @@ class JobQueue:
         return self._jobs.get(job_id)
 
     def list(self) -> list[Job]:
-        return list(self._jobs.values())
+        with self._cv:
+            return list(self._jobs.values())
 
     def cancel(self, job_id: str) -> bool:
         """False when there is nothing to cancel any more."""
@@ -231,6 +234,7 @@ class JobQueue:
                 job.state = 'running'
                 self._save()
         env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
+        proc = None
         try:
             with open(self.log_dir / f'{job.id}.log', 'w', encoding='utf-8') as log:
                 proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -252,6 +256,9 @@ class JobQueue:
                         results.append(line)
                 code = proc.wait()
         except OSError as e:
+            if proc is not None and proc.poll() is None:   # two downloads never share the staging folder
+                proc.kill()
+                proc.wait()
             job.state, job.summary = 'failed', f'could not start abq: {e}'
             with self._cv:
                 self._save()

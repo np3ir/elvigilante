@@ -49,7 +49,7 @@ if (page === 'inicio') {
   }
   function count(all) {
     const n = state => all.filter(j => j.state === state).length;
-    $('#batch').hidden = all.length < 2;
+    $('#batch').hidden = all.length < 2 && !n('failed');
     $('#batch-count').textContent = [`${T.batch_done}: ${n('done')} / ${all.length}`,
       `${T.batch_waiting}: ${n('queued')}`, `${T.batch_failed}: ${n('failed')}`].join(' · ');
     $('#retry-failed').hidden = !n('failed');

@@ -38,8 +38,9 @@ def test_all_run_and_a_failure_does_not_stop_the_rest(tmp_path):
     try:
         q.submit_many(URLS, 'best')
         wait(lambda: states(q) == ['done', 'failed', 'done'])
+        q.list()[1].summary = 'first try'
         assert q.retry_failed() == 1
-        wait(lambda: states(q) == ['done', 'failed', 'done'])
+        wait(lambda: q.list()[1].state == 'failed' and q.list()[1].summary != 'first try')
     finally:
         q.close()
 
@@ -74,5 +75,38 @@ def test_a_new_list_starts_a_new_count(tmp_path):
         wait(lambda: states(q) == ['done'] * 2)
         q.submit_many(URLS, 'best')
         assert len(q.list()) == 3
+    finally:
+        q.close()
+
+
+def test_commas_between_links_and_trailing_ones():
+    assert extract_links(f'{URLS[0]},{URLS[1]}, {URLS[0]},') == URLS[:2]
+    assert extract_links('https://x.com/a?b=1,2') == ['https://x.com/a?b=1,2']
+
+
+def test_a_retried_job_keeps_its_place_at_the_end_after_a_restart(tmp_path):
+    q = queue(tmp_path, [sys.executable, '-c',
+                         'import sys,time; u=sys.argv[1]; u.endswith("/1") and sys.exit(1); time.sleep(30)'])
+    q.submit_many(URLS, 'best')
+    wait(lambda: states(q)[:2] == ['failed', 'running'])
+    assert q.retry_failed() == 1
+    assert states(q)[0] == 'queued'
+    q.close()
+    q = queue(tmp_path, SLOW)
+    try:
+        wait(lambda: 'running' in states(q))
+        assert [j.url for j in q.list()] == [URLS[1], URLS[2], URLS[0]]
+    finally:
+        q.cancel_all()
+        q.close()
+
+
+def test_single_links_do_not_pile_up_for_ever(tmp_path):
+    q = queue(tmp_path, OK)
+    try:
+        for n in range(25):
+            q.submit(f'https://tidal.com/artist/{n}', 'best')
+            wait(lambda: states(q)[-1] == 'done')
+        assert len(q.list()) == 21
     finally:
         q.close()
