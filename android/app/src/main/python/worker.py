@@ -3,7 +3,8 @@
 `host` is the phone: stopping(), publish(path, folder, name) -> uri, exists(uri),
 album(uri), delete(uri), rename(uri, name) -> uri, changed(), shown(folder) -> the folder
 as the owner knows it, and trouble() -> '',
-'folder' (the one chosen by the owner is not there: the card is out) or 'space'.
+'folder' (the one chosen by the owner is not there: the card is out) or 'space'. MP3, AAC and what came without FLAC
+may have a folder of their own: publishOther, otherShown and otherTrouble do the same for them.
 """
 import json
 import os
@@ -207,7 +208,6 @@ def start(store, request, place):
 def view(store):
     requests = store.snapshot()
     for one in requests:
-        one['shelf'] = lossy.shelf(one['quality']) if one['quality'] in lossy.FORMATS else ''
         one['folder'] = _playlist_folder(one['title']) if one['kind'] == 'playlist' and one['quality'] != videos.QUALITY else ''
     return json.dumps({'requests': requests, 'free': shutil.disk_usage(os.path.dirname(bridge.downloads())).free,
                        'accounts': _accounts()}, ensure_ascii=False)
@@ -236,7 +236,7 @@ def work(store, host):
         if job is None:  # the network may come back by itself; a sign-in needs the owner
             return max(waiting.values(), default='empty')
         _shelve(job)
-        trouble = host.trouble()  # before looking for the songs that are already there
+        trouble = host.otherTrouble() if job['fmt'] else host.trouble()  # before looking for the songs that are already there
         if trouble:
             store.job_back_to_queue(job['id'])
             return trouble
@@ -754,25 +754,24 @@ class _Job:
             return ', '.join(value for key, value in audio.tags if key.lower() == name)
 
         name = os.path.splitext(os.path.basename(path))[0] + extension
-        root = f'{MUSIC}/{lossy.shelf(apart)}' if apart else MUSIC
         if job['in_library']:
             folder, name = naming.place(tag, name)
-            folder = f'{root}/{folder}'.rstrip('/')
+            folder = f'{MUSIC}/{folder}'.rstrip('/')
         else:
-            folder = f"{root}/{_playlist_folder(job['request_title'])}"
+            folder = f"{MUSIC}/{_playlist_folder(job['request_title'])}"
             digits = max(3, len(str(self.listed.get('last') or self.songs)))
             name = clean(f"{self.listed.get('position') or position:0{digits}d} - {tag('artist')} - {tag('title')}", 200) + extension
         old = self._copy(track_id, song)
         try:
-            uri = str(self.host.publish(path, folder, name))
+            uri = str((self.host.publishOther if apart else self.host.publish)(path, folder, name))
         except Exception:
-            trouble = self.host.trouble()
+            trouble = self.host.otherTrouble() if apart else self.host.trouble()
             if trouble:
                 raise _Pause(trouble) from None
             raise
         self.store.save_file(job['service'], track_id, job['place'], tag('isrc') or song['isrc'], 'lossless' if self.listed.get('way_out') else job['quality'],
                              uri, tag('title'), tag('album'), *real)
-        self.store.saved_in(job['request_id'], self.host.shown(folder))
+        self.store.saved_in(job['request_id'], (self.host.otherShown if apart else self.host.shown)(folder))
         if old and old['uri'] != uri:
             if old['service'] != job['service']:
                 self.store.forget_file(old['service'], old['track_id'], old['place'])

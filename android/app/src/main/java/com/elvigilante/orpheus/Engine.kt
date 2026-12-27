@@ -42,7 +42,6 @@ data class Request(
     val unreadable: Int, val unread: Int,  // what is not a song in a Spotify list; the albums of an artist no service could open
     val sources: Map<String, Int>,  // who gave the songs
     val folder: String,  // the one of a playlist, inside the place where songs are saved
-    val shelf: String,  // the folder that holds everything in MP3 or in AAC, or nothing
     val saved: String, val spread: Boolean,  // where its songs ended up, and whether in folders inside that one
     val songBySong: Boolean, val comparing: Boolean,  // each song from whoever has it best; an artist whose services are still to be compared
 ) {
@@ -72,6 +71,7 @@ data class UiState(
     val saveIn: String = Saving.DEFAULT, val folders: String = "", val names: String = "",
     val videoIn: String = "", val videoChosen: Boolean = false, val videoFolders: String = "", val videoNames: String = "",
     val videosWithArtist: Boolean = false, val anyQuality: Boolean = false,
+    val otherIn: String = Saving.DEFAULT, val otherChosen: Boolean = false,  // MP3, AAC and what came without FLAC
     val update: Update? = null,
 ) {
     /** The one being downloaded or, in a pause, the next one. The newest request comes first. */
@@ -153,7 +153,7 @@ object Engine {
         mutable.update { it.copy(saveIn = Saving.label(app), folders = Saving.folders(app), names = Saving.names(app),
             videoIn = MusicFolder(app).videoFolder(), videoChosen = Saving.videoTree(app) != null,
             videoFolders = Saving.videoFolders(app), videoNames = Saving.videoNames(app), videosWithArtist = Saving.videosWithArtist(app),
-            anyQuality = Saving.anyQuality(app)) }
+            anyQuality = Saving.anyQuality(app), otherIn = MusicFolder(app).otherFolder(), otherChosen = Saving.otherTree(app) != null) }
 
     /** Null goes back to the usual folder. It counts from the next song on, and wakes a queue that waits for a folder. */
     fun saveIn(tree: Uri?) = act(resume = true) {
@@ -165,6 +165,12 @@ object Engine {
         Saving.setNaming(app, folders, names)
         showSaving()
         act(resume = false) { python.naming.callAttr("choose", Saving.folders(app), Saving.names(app)) }
+    }
+
+    /** Null: MP3, AAC and what comes without FLAC go back with the rest of the songs. */
+    fun saveOthersIn(tree: Uri?) = act(resume = true) {
+        say(if (Saving.setTree(app, tree, "other_tree")) "" else both("Elige una carpeta del teléfono o de su tarjeta SD", "Choose a folder of the phone or its SD card"))
+        showSaving()
     }
 
     /** Null: videos go back to their place next to the songs. */
@@ -212,7 +218,7 @@ object Engine {
                 it.getInt("tracks_failed"), it.getString("current"), it.getInt("current_done"),
                 it.getInt("current_total"), info.optInt("unreadable"), info.optInt("unread"),
                 it.getJSONObject("sources").let { from -> SERVICES.keys.filter(from::has).associateWith(from::getInt) },
-                it.getString("folder"), it.getString("shelf"), info.optString("saved"), info.optBoolean("spread"),
+                it.getString("folder"), info.optString("saved"), info.optBoolean("spread"),
                 it.getInt("by_song") == 1, it.getInt("comparing") == 1)
         }
         val accounts = view.getJSONObject("accounts").let { found ->
@@ -326,6 +332,9 @@ object Engine {
 class Phone(private val music: MusicFolder, private val stop: () -> Boolean) {
     fun stopping() = stop()
     fun publish(path: String, folder: String, name: String) = music.publish(path, folder, name)
+    fun publishOther(path: String, folder: String, name: String) = music.publishOther(path, folder, name)
+    fun otherTrouble() = music.otherTrouble()
+    fun otherShown(folder: String) = music.otherShown(folder)
     fun publishVideo(path: String, folder: String, name: String) = music.publishVideo(path, folder, name)
     fun videoFolder() = music.videoFolder()
     fun videoTrouble() = music.videoTrouble()

@@ -34,6 +34,9 @@ object Saving {
     /** The folder chosen for videos alone, or null: then they go with the songs. */
     fun videoTree(context: Context): Uri? = memory(context).getString("video_tree", null)?.let(Uri::parse)
 
+    /** The folder chosen for MP3, AAC and what came without FLAC, or null: then they go with the rest of the songs. */
+    fun otherTree(context: Context): Uri? = memory(context).getString("other_tree", null)?.let(Uri::parse)
+
     /** The chosen folder, or null for the usual one. */
     fun tree(context: Context): Uri? = memory(context).getString("save_tree", null)?.let(Uri::parse)
 
@@ -69,6 +72,6 @@ object Saving {
     }
 
     /** Free bytes where songs are saved, or null when Android does not say. */
-    fun free(context: Context): Long? =
-        tree(context)?.let { file(DocumentsContract.getTreeDocumentId(it).substringBefore(':') + ":").usableSpace }?.takeIf { it > 0 }
+    fun free(context: Context, tree: Uri? = tree(context)): Long? =
+        tree?.let { file(DocumentsContract.getTreeDocumentId(it).substringBefore(':') + ":").usableSpace }?.takeIf { it > 0 }
 }

@@ -37,7 +37,7 @@ class Keeping(Phone):
 phone = Keeping()
 def places(): return sorted([f[0], f[1]] for f in phone.files.values())
 '''
-APART = 'Music/OrpheusDL/_Otros formatos/'
+HOME = 'Music/OrpheusDL/'
 
 
 def world(tmp_path, code):
@@ -90,18 +90,18 @@ r = ask(ids=['1'], kind='track', quality='aac'); show([go(), brief(r), store.fai
     assert got[3] == {} and not [name for name in got[4] if name.startswith('1.')]
 
 
-@pytest.mark.parametrize('quality, extension, folder', [('mp3', '.mp3', 'MP3'), ('aac', '.m4a', 'AAC')])
-def test_an_album_goes_apart_and_never_counts_as_the_flac(tmp_path, quality, extension, folder):
+@pytest.mark.parametrize('quality, extension', [('mp3', '.mp3'), ('aac', '.m4a')])
+def test_an_album_goes_with_the_music_and_never_counts_as_the_flac(tmp_path, quality, extension):
     got = world(tmp_path, f'''
 r = ask(quality={quality!r}); a = [go(), brief(r), places()]
 requested.clear(); again = ask(quality={quality!r}); go(); a += [requested[:], brief(again)]
-flac = ask(); go(); show(a + [len(requested), brief(flac), len(phone.files), phone.deleted, json.loads(worker.view(store))['requests'][-1]['shelf']])
+flac = ask(); go(); show(a + [len(requested), brief(flac), len(phone.files), phone.deleted, places()])
 ''')
-    home = f'{APART}{folder}/Miles Davis/Kind of Blue'
+    home = HOME + 'Miles Davis/Kind of Blue'
     assert got[:3] == ['empty', ['done', 3, 0], [[home, f'{i}{extension}'] for i in (1, 2, 3)]]
     assert got[3:5] == [[], ['done', 3, 0]]                 # the same link again asks for nothing
     assert got[5:9] == [3, ['done', 3, 0], 6, []]           # the FLAC still comes, and both stay
-    assert got[9] == f'_Otros formatos/{folder}'
+    assert got[9] == sorted([home, f'{i}{end}'] for i in (1, 2, 3) for end in ('.flac', extension))
 
 
 def test_the_flac_in_music_does_not_stop_the_mp3(tmp_path):
@@ -118,7 +118,7 @@ phone.stop_after = 1; r = ask(quality='mp3'); first = go(); phone.stop_after = N
 
 def test_a_playlist_in_mp3_keeps_its_order(tmp_path):
     got = both_services(tmp_path, "r = add(quality='mp3'); go(); show([brief(r), places()])")
-    home = APART + 'MP3/Playlists/Mix'
+    home = HOME + 'Playlists/Mix'
     assert got == [['done', 3, 0], [[home, '001 - X - Song 3.mp3'], [home, '002 - X - Song 1.mp3'], [home, '003 - X - Song 2.mp3']]]
 
 
@@ -146,13 +146,35 @@ def test_with_the_box_it_comes_in_the_best_there_is(tmp_path):
 r = add(); a = [go(), brief(r), places(), row(r)['sources']]; requested.clear(); again = add(); go(); show(a + [requested, brief(again)])
 ''')
     assert got[:2] == ['empty', ['done', 2, 0]]
-    assert got[2] == [['Music/OrpheusDL/Miles Davis/Kind of Blue', '1.flac'], [APART + 'Sin FLAC/Miles Davis/Kind of Blue', '9.m4a']]
+    assert got[2] == [['Music/OrpheusDL/Miles Davis/Kind of Blue', '1.flac'], [HOME + 'Miles Davis/Kind of Blue', '9.m4a']]
     assert got[3] == {'qobuz': 1, 'tidal': 1} and got[4:] == [[], ['done', 2, 0]]
 
 
-def test_a_song_without_flac_goes_with_the_others_of_its_format(tmp_path):
+OTHER = '''
+phone.publishOther = lambda path, folder, name: phone.publish(path, 'Other/' + folder, name)
+phone.otherShown = lambda folder: 'Other/' + folder
+'''
+
+
+def test_the_owner_may_keep_what_is_not_flac_in_another_folder(tmp_path):
+    got = both_services(tmp_path, LACKING + OTHER + '''
+add(); go(); r = add('mp3'); go(); show([places(), row(r)['info']['saved']]);
+''')
+    home = HOME + 'Miles Davis/Kind of Blue'
+    assert got == [[[home, '1.flac'], ['Other/' + home, '1.mp3'], ['Other/' + home, '9.m4a'], ['Other/' + home, '9.mp3']], 'Other/' + home]
+
+
+def test_another_folder_that_is_not_there_stops_only_what_goes_in_it(tmp_path):
+    got = world(tmp_path, '''
+phone.otherTrouble = lambda: 'folder'
+flac = ask(); a = [go(), brief(flac)]; r = ask(quality='mp3'); show(a + [go(), row(r)['state'], len(phone.files)])
+''')
+    assert got == ['empty', ['done', 3, 0], 'folder', 'waiting', 3]
+
+
+def test_a_song_without_flac_comes_in_the_format_that_was_asked_for(tmp_path):
     got = both_services(tmp_path, LACKING + "r = add('aac'); go(); show([brief(r), places()])")
-    home = APART + 'AAC/Miles Davis/Kind of Blue'
+    home = HOME + 'Miles Davis/Kind of Blue'
     assert got == [['done', 2, 0], [[home, '1.m4a'], [home, '9.m4a']]]
 
 

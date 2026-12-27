@@ -16,16 +16,20 @@ class MusicFolder(private val context: Context) {
     private val resolver = context.contentResolver
 
     /** '', or why nothing can be saved now: 'folder' (deleted, or its card is out) or 'space'. */
-    fun trouble(): String {
-        val tree = Saving.tree(context) ?: return ""
+    fun trouble() = trouble(Saving.tree(context))
+
+    private fun trouble(tree: Uri?): String {
+        if (tree == null) return ""
         return when {
             !there(DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))) -> "folder"
-            (Saving.free(context) ?: Long.MAX_VALUE) < ROOM -> "space"
+            (Saving.free(context, tree) ?: Long.MAX_VALUE) < ROOM -> "space"
             else -> ""
         }
     }
 
-    fun publish(path: String, folder: String, name: String): String = Saving.tree(context)
+    fun publish(path: String, folder: String, name: String) = publish(Saving.tree(context), path, folder, name)
+
+    private fun publish(tree: Uri?, path: String, folder: String, name: String): String = tree
         ?.let { publishIn(it, File(path), folder.removePrefix(Saving.DEFAULT).trim('/'), name) } ?: publishInPhone(path, folder, name, audioType(name),
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY))
 
@@ -34,6 +38,13 @@ class MusicFolder(private val context: Context) {
         "m4a" -> "audio/mp4"
         else -> "audio/flac"
     }
+
+    /** MP3, AAC and what came without FLAC: with the rest of the songs, unless the owner chose a folder for them. */
+    private fun otherTree() = Saving.otherTree(context) ?: Saving.tree(context)
+    fun publishOther(path: String, folder: String, name: String) = publish(otherTree(), path, folder, name)
+    fun otherTrouble() = trouble(otherTree())
+    fun otherFolder() = otherTree()?.let(Saving::name) ?: Saving.DEFAULT
+    fun otherShown(folder: String) = otherFolder() + folder.removePrefix(Saving.DEFAULT)
 
     /** Videos go to their own place: Android does not take them in Music. */
     fun videoFolder() = Saving.videoTree(context)?.let(Saving::name)

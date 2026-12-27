@@ -62,6 +62,9 @@ class Phone:
     def exists(self, uri): return uri in self.files
     def trouble(self): return ''
     def shown(self, folder): return 'Shown/' + folder
+    def publishOther(self, path, folder, name): return self.publish(path, folder, name)
+    def otherTrouble(self): return self.trouble()
+    def otherShown(self, folder): return self.shown(folder)
     def album(self, uri): return self.albums.get(uri, '')
     def delete(self, uri): self.deleted.append(uri); self.files.pop(uri, None)
     def rename(self, uri, name): self.renamed.append([uri, name])

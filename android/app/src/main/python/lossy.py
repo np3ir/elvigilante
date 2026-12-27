@@ -16,12 +16,6 @@ _DELAY = 2048            # samples of silence Android's AAC encoder (Fraunhofer'
 _library = None
 
 
-def shelf(what):
-    """The folder of a format, or of 'any': what no service has in FLAC."""
-    from utils.other_formats import FOLDER, NAMES
-    return f'{FOLDER}/{NAMES[what]}'
-
-
 def described(path):
     """The tags of a song under the names a FLAC gives them, and its covers, whatever kind of file it is."""
     if path.endswith('.flac'):
