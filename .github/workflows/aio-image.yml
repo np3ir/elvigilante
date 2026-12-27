@@ -106,7 +106,7 @@ jobs:
         run: |
           mkdir -p out/elvigilante-aio
           cp docker/aio/compose.yaml docker/aio/compose.red.yaml docker/aio/Iniciar.bat docker/aio/iniciar.ps1 \
-             docker/aio/iniciar.sh docker/aio/LEEME.txt out/elvigilante-aio/
-          chmod +x out/elvigilante-aio/iniciar.sh
+             docker/aio/iniciar.sh docker/aio/red.sh docker/aio/LEEME.txt out/elvigilante-aio/
+          chmod +x out/elvigilante-aio/iniciar.sh out/elvigilante-aio/red.sh
           (cd out && zip -qr elvigilante-aio.zip elvigilante-aio)
           gh release upload "$GITHUB_REF_NAME" out/elvigilante-aio.zip --clobber
