@@ -1,9 +1,12 @@
 # elvigilante
 
-Download music in **FLAC (top quality)** from **Tidal, Qobuz, Deezer and Apple Music**, also starting from **Spotify** links.
-Paste a link and it downloads. With one extra command (`abq`) it downloads a whole
-**artist, album, playlist or track**, picking — track by track — the service with
-the **best FLAC**.
+Download music in **FLAC (top quality)**, **MP3** or **AAC** from **Tidal, Qobuz, Deezer and Apple Music**, also starting from **Spotify** links.
+Paste the link of an **artist, album, playlist or track** and it picks, track by track, the service with the **best FLAC**.
+On Docker, Android and Windows.
+
+Baja música en **FLAC (la mejor calidad)**, **MP3** o **AAC** de **Tidal, Qobuz, Deezer y Apple Music**, también a partir de enlaces de **Spotify**.
+Pega el enlace de un **artista, álbum, playlist o canción** y elige, tema por tema, el servicio con el **mejor FLAC**.
+En Docker, Android y Windows.
 
 Mejora e integra OrpheusDL y otros proyectos · Improves and integrates OrpheusDL and other projects: **[CREDITS.md](CREDITS.md)**
 
@@ -39,8 +42,23 @@ This program improves and integrates many people's work: **[credits](CREDITS.md#
 | Version | Who it is for | How to install it |
 |---|---|---|
 | **Windows (original)** | You use the terminal and want every option | [Step by step, just below](#1-install-on-windows-step-by-step) |
-| **elvigilante-aio** | Windows, Mac or Linux, all from the browser | Get `elvigilante-aio.zip` and follow the [guide](docs/AIO_GUIDE.md#english) (uses Docker Desktop) |
+| **elvigilante-aio** (Docker) | Windows, Mac, Linux or a NAS, all from the browser | Get `elvigilante-aio.zip` and follow the [guide](docs/AIO_GUIDE.md#english) |
 | **elvigilante for Android** | Download music straight to your phone | Get the `.apk` and follow the [guide](android/README.md#english) |
+
+### What it does
+
+| | Docker | Android | Windows (`abq`) |
+|---|---|---|---|
+| Best FLAC among your services | Yes | Yes | Yes |
+| MP3 320 and AAC 256, with tags and cover | Yes | Yes | Yes, with `--format mp3` or `--format aac` |
+| Dolby Atmos (TIDAL links only) | Yes | No | Yes, with `--format atmos` |
+| If there is no FLAC, the best there is | Yes | Yes | Yes, with `--any-if-no-flac` |
+| TIDAL videos | Yes | Yes | Yes, with `orpheus videos` |
+| **Watched**: what is new from your playlists and artists downloads by itself | Yes | No | No |
+| Default format, and skipping in MP3 and AAC the songs you already have | Yes, in **Settings** | No | Skipping only, in `settings.json` |
+| Notice when there is a new version | Yes | Yes | No |
+
+MP3, AAC and Atmos go with the rest of your music, or in another folder if you prefer. They never replace your FLAC.
 
 ### 1) Install on Windows (step by step)
 
@@ -56,7 +74,7 @@ When it finishes, **close and reopen PowerShell** so it picks up what you instal
 > [Python 3.13](https://www.python.org/downloads/) (tick *"Add python.exe to PATH"*),
 > [FFmpeg](https://www.gyan.dev/ffmpeg/builds/).
 
-**Step B — download and install OrpheusDL.** Paste this in PowerShell:
+**Step B — download and install elvigilante.** Paste this in PowerShell:
 
 ```powershell
 git clone https://github.com/np3ir/elvigilante.git
@@ -114,6 +132,9 @@ songs (by ISRC) and the audio is downloaded from your other services.
 Tip: add `--dry` to **preview** what it would download, without downloading anything.
 
 Choose quality (optional): `-q best` (default, the best) · `-q 24` (hi-res) · `-q 16` (CD).
+Other formats (optional): `--format mp3` · `--format aac` · `--format atmos` (TIDAL links only). MP3 and AAC are converted from the FLAC, which is not kept.
+To send them to another folder, or to skip the songs you already have in any format, in `config/settings.json` use `other_formats_folder` and
+`other_formats_skip_owned` (`global` → `artist_best_quality`).
 Full `abq` guide: [docs/ARTIST_BEST_QUALITY.md](docs/ARTIST_BEST_QUALITY.md).
 
 Everything is saved to the folder in `download_path` (in the config). You can stop
@@ -135,6 +156,8 @@ To change the place and the names, in `config/settings.json`: `general.video_dow
 **Names.** A guest named only in the title (`Song (feat. B)`) is added to the artists and leaves the title. An album by several artists goes in the folder of the main one; its tags keep them all.
 
 ### Update to the latest version
+
+**Docker:** open **Start** (Iniciar). **Android:** install the new `.apk` on top. **Windows:**
 
 If you installed it before the rename, your folder is called `orpheusdl`: use that name in the commands.
 
@@ -168,8 +191,23 @@ Este programa mejora e integra el trabajo de muchas personas: **[créditos](CRED
 | Versión | Para quién | Cómo se instala |
 |---|---|---|
 | **Windows (original)** | Usas la terminal y quieres todas las opciones | [Paso a paso, aquí abajo](#1-instalar-en-windows-paso-a-paso) |
-| **elvigilante-aio** | Windows, Mac o Linux, todo desde el navegador | Baja `elvigilante-aio.zip` y sigue la [guía](docs/AIO_GUIDE.md#español) (usa Docker Desktop) |
+| **elvigilante-aio** (Docker) | Windows, Mac, Linux o un NAS, todo desde el navegador | Baja `elvigilante-aio.zip` y sigue la [guía](docs/AIO_GUIDE.md#español) |
 | **elvigilante para Android** | Bajar música directo al teléfono | Baja el `.apk` y sigue la [guía](android/README.md#español) |
+
+### Qué hace
+
+| | Docker | Android | Windows (`abq`) |
+|---|---|---|---|
+| El mejor FLAC entre tus servicios | Sí | Sí | Sí |
+| MP3 320 y AAC 256, con los datos y la carátula | Sí | Sí | Sí, con `--format mp3` o `--format aac` |
+| Dolby Atmos (solo enlaces de TIDAL) | Sí | No | Sí, con `--format atmos` |
+| Si no hay FLAC, la mejor que haya | Sí | Sí | Sí, con `--any-if-no-flac` |
+| Videos de TIDAL | Sí | Sí | Sí, con `orpheus videos` |
+| **Vigilados**: lo nuevo de tus playlists y artistas baja solo | Sí | No | No |
+| Formato por defecto, y saltar en MP3 y AAC las canciones que ya tienes | Sí, en **Ajustes** | No | Solo saltar, en `settings.json` |
+| Aviso cuando hay una versión nueva | Sí | Sí | No |
+
+MP3, AAC y Atmos van con el resto de tu música, o en otra carpeta si lo prefieres. Nunca reemplazan tus FLAC.
 
 ### 1) Instalar en Windows (paso a paso)
 
@@ -185,7 +223,7 @@ Cuando termine, **cierra y vuelve a abrir PowerShell** (para que reconozca lo in
 > [Python 3.13](https://www.python.org/downloads/) (marca *"Add python.exe to PATH"*),
 > [FFmpeg](https://www.gyan.dev/ffmpeg/builds/).
 
-**Paso B — Descarga e instala OrpheusDL.** Pega esto en PowerShell:
+**Paso B — Descarga e instala elvigilante.** Pega esto en PowerShell:
 
 ```powershell
 git clone https://github.com/np3ir/elvigilante.git
@@ -243,6 +281,9 @@ para leer los temas (por ISRC) y el audio se baja de tus otros servicios.
 Truco: añade `--dry` para **ver primero** qué bajaría, sin descargar nada.
 
 Elegir calidad (opcional): `-q best` (por defecto, la mejor) · `-q 24` (hi-res) · `-q 16` (CD).
+Otros formatos (opcional): `--format mp3` · `--format aac` · `--format atmos` (solo enlaces de TIDAL). MP3 y AAC se convierten del FLAC, que no se queda.
+Para mandarlos a otra carpeta, o saltar las canciones que ya tengas en cualquier formato, en `config/settings.json` usa `other_formats_folder` y
+`other_formats_skip_owned` (`global` → `artist_best_quality`).
 Guía completa de `abq`: [docs/ARTIST_BEST_QUALITY.md](docs/ARTIST_BEST_QUALITY.md).
 
 Todo se guarda en la carpeta que pusiste en `download_path` (en la config).
@@ -264,6 +305,8 @@ Para cambiar el sitio y los nombres, en `config/settings.json`: `general.video_d
 **Nombres.** Un invitado que solo aparezca en el título (`Canción (feat. B)`) pasa a los artistas y sale del título. Un álbum de varios artistas va en la carpeta del principal; sus etiquetas los conservan todos.
 
 ### Actualizar a la última versión
+
+**Docker:** abre **Iniciar**. **Android:** instala el `.apk` nuevo encima. **Windows:**
 
 Si lo instalaste antes del cambio de nombre, tu carpeta se llama `orpheusdl`: usa ese nombre en los comandos.
 
@@ -298,7 +341,7 @@ library automatically**, where correctness and account safety matter more than s
   spaces API requests so an account is not flagged. `0` = disabled. Only metadata is
   paced; audio streams at full speed.
 - **FLAC-only** (`global.codecs.flac_only`, default `true`): the modules refuse
-  non-FLAC transfers.
+  non-FLAC transfers. `abq --format atmos` and `--any-if-no-flac` lift it for that run only.
 - **Cross-service ISRC de-duplication**: reuses an album folder when tracks match by
   ISRC (avoids `(2)/(3)` copies of the same recording).
 - **Library-wide ISRC index** (opt-in): see [docs/DEDUPE_OPERATIONS.md](docs/DEDUPE_OPERATIONS.md)
@@ -326,7 +369,7 @@ PATH, so both commands work from anywhere. On Linux/macOS use the equivalents
 `python orpheus.py <url>` / `python artist_best_quality.py <url>`.
 
 ### Service modules
-Qobuz, Deezer, Tidal, Spotify and Apple Music are in `modules/`, part of this repository. See [modules/README.md](modules/README.md) for where each one comes from.
+Qobuz, Deezer, Tidal, Spotify and Apple Music are in `modules/`, part of this repository. See [CREDITS.md](CREDITS.md) for where each one comes from.
 
 ### Manual installation (Linux/macOS or without `install.ps1`)
 ```bash
