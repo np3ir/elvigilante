@@ -20,6 +20,7 @@ _RULES = [
     (r'^Done\.$', 'Listo.', None),
     (r'^⚠️ Dolby Atmos: only TIDAL links$', '⚠️ Dolby Atmos: solo con enlaces de TIDAL', None),
     (r'^✔ without FLAC: (\d+) song\(s\) delivered$', r'✔ sin FLAC: \1 canción(es) entregadas', None),
+    (r'^✔ (MP3|AAC|Atmos): (\d+) song\(s\) in the library$', r'✔ \1: \2 canción(es) en tu biblioteca', None),
     (r'^✔ (MP3|AAC|Atmos): (\d+) song\(s\) in (.*)$', r'✔ \1: \2 canción(es) en \3', None),
     (r'^Nothing to download\.$', 'Nada que bajar.', None),
     (r'recovered (\d+) track\(s\) newly downloaded via cross-service fallback',

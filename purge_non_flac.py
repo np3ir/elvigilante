@@ -11,7 +11,8 @@ where the Windows Recycle Bin is not available.
 Defaults: --dir = download_path from config/settings.json, --ext = m4a,mp3,
 quarantine = <root>\\_no_flac_quarantine (excluded from the ISRC index/dedup).
 Moving within the same volume is instant (a rename, not a copy). Skips the dedupe
-quarantine (_duplicados) and *.orpheus-* temp files. Writes a CSV of the targets
+quarantine (_duplicados) and *.orpheus-* temp files. It also takes the MP3/AAC/Atmos
+you downloaded on purpose (abq --format): check the list first. Writes a CSV of the targets
 and an undo journal, and drops the moved files from the ISRC index.
 When you're sure, delete the quarantine folder yourself to free space.
 """

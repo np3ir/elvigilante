@@ -70,13 +70,14 @@ async def track_guard_async(downloader, info):
             idx.close()
 
 
-def song_matches(idx, isrc, artist, name, explicit, duration, live):
+def song_matches(idx, isrc, artist, name, explicit, duration, live, lossy=False):
     """Library copies of this recording, best first: same ISRC, or the same song under
-    another ISRC. A live/acoustic take (`live`) is only matched by its ISRC. The one rule
+    another ISRC. A live/acoustic take (`live`) is only matched by its ISRC. MP3/AAC copies
+    count only for a download that is `lossy` itself. The one rule
     used both by abq when it plans and by the downloader just before the transfer."""
     from orpheus.audio_evidence import is_live, song_key
     key = None if live else song_key(artist, name, explicit)
-    return [e for e in idx.candidates(isrc, key)
+    return [e for e in idx.candidates(isrc, key, lossy)
             if abs(e.duration - duration) <= 2 and e.channels == 2
             and (e.isrc == isrc or not is_live(e.path))]
 
@@ -96,13 +97,13 @@ def decision(idx, info, location, upgrade=False):
     if duration <= 0 or codec not in {'FLAC', 'ALAC', 'WAV', 'MP3', 'AAC', 'OPUS', 'VORBIS'}:
         return None, location
     from orpheus.audio_evidence import is_live
+    lossless = codec in {'FLAC', 'ALAC', 'WAV'}
     artists = getattr(info, 'artists', None) or ['']
     candidates = song_matches(idx, track_isrc(info), artists[0], getattr(info, 'name', '') or '',
-                              getattr(info, 'explicit', False), duration, is_live(location))
+                              getattr(info, 'explicit', False), duration, is_live(location), not lossless)
     if not candidates:
         return None, location
     best = candidates[0]
-    lossless = codec in {'FLAC', 'ALAC', 'WAV'}
     bits = int(getattr(info, 'bit_depth', 0) or 0)
     rate = int(float(getattr(info, 'sample_rate', 0) or 0) * 1000)
     incoming = (int(lossless), bits if lossless else 0, rate,

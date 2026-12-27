@@ -171,6 +171,7 @@ def abq_config(settings):
     cfg.setdefault('verify_hires', False)
     cfg.setdefault('alternate_ties', False)
     cfg.setdefault('lyrics_folder', '')
+    cfg.setdefault('other_formats_folder', '')
     # keep only known services, preserve order, append any missing
     order = [s for s in cfg['prefer_order'] if s in ALL_SERVICES]
     for s in ALL_SERVICES:
@@ -2584,7 +2585,8 @@ def main():
                     help='best|max | hires|24|hifi | lossless|16  (default from settings.json: %(default)s)')
     ap.add_argument('--format', dest='fmt', default='flac', choices=('flac', 'mp3', 'aac', 'atmos'),
                     help='mp3/aac: converted from the FLAC, which is not kept. atmos: TIDAL links only. '
-                         'All of them go to "_Otros formatos", apart from the library.')
+                         'They go beside the FLAC in the library, or to the folder in '
+                         'artist_best_quality.other_formats_folder (settings.json).')
     ap.add_argument('--any-if-no-flac', action='store_true',
                     help='A song no service has in FLAC is downloaded in the best TIDAL or Deezer give.')
     ap.add_argument('--exact', action='store_true',
@@ -2665,9 +2667,10 @@ def main():
         from utils.out_path import normalize_out_path
         out_path = normalize_out_path(out_path)
 
-    # Other formats than the library's FLAC: downloaded to a work folder, delivered apart.
+    # Other formats than the library's FLAC: downloaded to a work folder, then delivered.
     from utils import other_formats
     other = record = None
+    formats_index, deliver_to = None, {'folder': cfg['other_formats_folder']}
     delivered_apart = 0
     if args.fmt != 'flac':
         other = tempfile.mkdtemp(prefix='abq-format-')
@@ -2677,6 +2680,10 @@ def main():
             dlq = 'lossless'                      # 16 bit is all an MP3 or AAC needs
 
     from utils import stage_publish as _sp
+    if out_path and (other or args.any_if_no_flac):      # into the album folders the library already has
+        from orpheus.isrc_library_index import IsrcLibraryIndex
+        formats_index = IsrcLibraryIndex(out_path, CONFIG_DIR, print_fn=log)
+        deliver_to['resolver'] = _sp._resolver(formats_index, out_path, CONFIG_DIR, log)
     stage_dir = _sp.resolve_stage_dir(settings, out_path, args.no_stage, args.stage_dir, SCRIPT_DIR)
     upgrade = library_upgrade_enabled(settings)
     stage_box = {'stage': None}
@@ -2697,7 +2704,7 @@ def main():
         if other:
             result = run_orpheus(urls, dlq, other, dedup_root=other)
             if args.fmt in other_formats.LOSSY:   # batch by batch: a stop loses one batch at most
-                delivered_apart += other_formats.deliver(other, out_path, args.fmt, log, record=record)
+                delivered_apart += other_formats.deliver(other, out_path, args.fmt, log, record=record, **deliver_to)
             return result
         stg = get_stage()
         _rc_, out_ = run_orpheus(urls, dlq, stg.run_dir if stg else out_path,
@@ -2949,7 +2956,7 @@ def main():
             plan.append((isrc, order))
 
         if args.any_if_no_flac and unfound:
-            lacking = [i for i in sorted(set(isrcs) - set(union)) if not (idx is not None and idx.candidates(i))]
+            lacking = [i for i in sorted(set(isrcs) - set(union)) if not (idx is not None and idx.candidates(i, lossy=True))]
 
         if idx is not None:
             idx.close()
@@ -3010,7 +3017,7 @@ def main():
                 work = other or tempfile.mkdtemp(prefix='abq-format-')
                 run_orpheus(urls, 'hifi', work, dedup_root=work, extra_env=other_formats.env_for_orpheus())
                 if not other:
-                    n = other_formats.deliver(work, out_path, 'any', log)
+                    n = other_formats.deliver(work, out_path, 'any', log, **deliver_to)
                     shutil.rmtree(work, ignore_errors=True)
                     log(f'✔ without FLAC: {n} song(s) delivered')
 
@@ -3160,13 +3167,15 @@ def main():
     finally:
         if other:
             videos_ready = False
-            n = delivered_apart + other_formats.deliver(other, out_path, args.fmt, log, record=record)
+            n = delivered_apart + other_formats.deliver(other, out_path, args.fmt, log, record=record, **deliver_to)
             if args.fmt in other_formats.LOSSY:
                 other_formats.clean(other)
             else:
                 shutil.rmtree(other, ignore_errors=True)
             name = other_formats.NAMES[args.fmt]
-            log(f'✔ {name}: {n} song(s) in {other_formats.FOLDER}/{name}')
+            log(f'✔ {name}: {n} song(s) in {deliver_to["folder"] or "the library"}')
+        if formats_index is not None:
+            formats_index.close()
         if stage_box['stage'] is not None:
             try:
                 st = stage_box['stage'].finish()

@@ -68,6 +68,28 @@ def test_settings_api_saves_quality_and_services(client, dirs):
         'quality': 'lossless', 'format': 'flac', 'disabled_services': ['deezer']}
 
 
+def test_other_formats_go_to_the_library_unless_a_folder_is_chosen(client, dirs):
+    data, _ = dirs
+    (data / 'config' / 'settings.json').write_text('{"global": {}}', encoding='utf-8')
+    o = {**H, 'Origin': 'http://localhost:8765'}
+
+    def save(**more):
+        return client.post('/api/settings', json={'quality': 'best', **more}, headers=o).status_code
+
+    def saved():
+        s = json.loads((data / 'config' / 'settings.json').read_text(encoding='utf-8'))
+        return s['global']['artist_best_quality'].get('other_formats_folder', '')
+
+    page = lambda: client.get('/ajustes?lang=es', headers=H).text
+    assert 'value="library" checked' in page()
+    assert save(formats_folder=' Para el carro/ ') == 200 and saved() == 'Para el carro'
+    assert 'value="folder" checked' in page() and 'value="Para el carro"' in page()
+    assert save() == 200 and saved() == 'Para el carro'                 # an older page says nothing about it
+    for bad in ('../fuera', 'C:\\Musica', 'a//b', 'x' * 201):
+        assert save(formats_folder=bad) == 400 and saved() == 'Para el carro', bad
+    assert save(formats_folder='') == 200 and saved() == ''
+
+
 def chosen_format(client, page):
     select = re.search(r'<select[^>]*name="format".*?</select>', client.get(page, headers=H).text, re.S).group(0)
     return re.findall(r'<option value="(\w+)" selected>', select)

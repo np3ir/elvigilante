@@ -88,9 +88,9 @@ class IsrcLibraryIndex:
 
     # ---- the scan ----
     def _iter_audio(self):
-        skip_dirs = {'_duplicados', '_no_flac_quarantine', '_otros formatos'}
+        skip_dirs = {'_duplicados', '_no_flac_quarantine', '_otros formatos', '_errores de conversion'}
         for dirpath, dirs, files in os.walk(self.root, onerror=self._walk_error):
-            # Never index the dedupe quarantine or the non-FLAC quarantine —
+            # Never index the dedupe quarantine, the non-FLAC quarantine or failed conversions —
             # moved-aside copies must not re-count as library files.
             dirs[:] = [d for d in dirs if d.lower() not in skip_dirs and not os.path.islink(os.path.join(dirpath, d))]
             for name in files:
@@ -253,10 +253,12 @@ class IsrcLibraryIndex:
         with file_lock(self.lock_path(isrc), timeout=timeout):
             yield
 
-    def candidates(self, isrc, key=None):
+    def candidates(self, isrc, key=None, lossy=False):
         """Library copies of this recording: same ISRC, or (with `key`) the same song
         key, i.e. the song released again under another ISRC. Each one is re-read
-        from disk; callers still apply the duration/channel gate (compatible())."""
+        from disk; callers still apply the duration/channel gate (compatible()).
+        An MP3, AAC or Atmos file is there because the owner asked for it: it is not a copy
+        of the FLAC, so it neither stops one nor is replaced by it. `lossy` counts them too."""
         isrc = str(isrc or '').strip().upper()
         key = key or None
         if not isrc and not key:
@@ -268,7 +270,7 @@ class IsrcLibraryIndex:
         result = []
         for path in paths:
             evidence = inspect_audio(path, self.root)
-            if evidence and ((isrc and evidence.isrc == isrc) or (key and evidence.key == key)):
+            if evidence and (lossy or evidence.lossless) and ((isrc and evidence.isrc == isrc) or (key and evidence.key == key)):
                 result.append(evidence)
         return sorted(result, key=lambda e: (e.rank, -len(e.path), e.path), reverse=True)
 

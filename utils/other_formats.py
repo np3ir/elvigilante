@@ -1,7 +1,8 @@
 """Downloads in other formats than the library's FLAC: MP3, AAC, Dolby Atmos, or the best
 there is when no service has a FLAC. They are downloaded to a work folder and delivered
-under "_Otros formatos", apart from the library: the duplicate check never counts them,
-so a lossy copy cannot stop the FLAC of the same song."""
+beside the FLAC in the library, or in the folder the owner chose (setting
+artist_best_quality.other_formats_folder). The duplicate check does not count them
+(IsrcLibraryIndex.candidates), so a lossy copy cannot stop the FLAC of the same song."""
 import contextlib
 import os
 import shutil
@@ -9,13 +10,14 @@ import sqlite3
 import subprocess
 import time
 
-FOLDER = '_Otros formatos'
-FAILED = '_Errores'                    # inside FOLDER: the FLAC of what could not be converted
+FOLDER = '_Otros formatos'             # the name offered when they go apart
+FAILED = '_Errores de conversion'      # the FLAC of what could not be converted, away from the albums
 LOSSY = {'mp3': ('.mp3', ['-c:a', 'libmp3lame', '-b:a', '320k', '-id3v2_version', '3']),
          'aac': ('.m4a', ['-c:a', 'aac', '-b:a', '256k'])}
 NAMES = {'mp3': 'MP3', 'aac': 'AAC', 'atmos': 'Atmos', 'any': 'Sin FLAC'}
 ATMOS_CODECS = {'eac3', 'ac4'}
 AUDIO = {'.flac', '.m4a', '.mp3', '.ogg', '.opus', '.wav', '.aac', '.alac'}
+ATMOS_MARK = ' (Atmos)'                # an AAC of the same song is .m4a too
 SIDECARS = {'.lrc', '.jpg', '.png'}
 
 
@@ -205,9 +207,9 @@ def _done(source: str, target: str, record):
 
 
 def _keep(source: str, rel: str, out_path: str, fmt: str, error: Exception, log):
-    """The FLAC of a failed conversion goes to _Errores, with a line in conversion_errors.log.
+    """The FLAC of a failed conversion goes to FAILED, with a line in conversion_errors.log.
     If not even that can be written it stays in the work folder, which is then not deleted."""
-    failed = os.path.join(out_path, FOLDER, FAILED)
+    failed = os.path.join(out_path, FAILED)
     target = os.path.normpath(os.path.join(failed, NAMES[fmt], rel, os.path.basename(source)))
     try:
         os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -228,21 +230,36 @@ def clean(work: str) -> bool:
     return True
 
 
-def deliver(work: str, out_path: str, fmt: str, log, convert=convert, codec=codec_of, record=None) -> int:
+def _library_folder(resolver, folder: str, rel: str) -> str:
+    """The album folder the library already has for these songs, as for a FLAC."""
+    parts = rel.split(os.sep)
+    if resolver is None or len(parts) < 3:
+        return rel
+    from orpheus.audio_evidence import inspect_audio
+    songs = (inspect_audio(os.path.join(folder, n)) for n in os.listdir(folder)
+             if os.path.splitext(n)[1].lower() in AUDIO)
+    return os.path.join(*resolver.resolve(tuple(parts[:3]), {s.key for s in songs if s and s.key}), *parts[3:])
+
+
+def deliver(work: str, out_path: str, fmt: str, log, convert=convert, codec=codec_of, record=None, folder='',
+            resolver=None) -> int:
     """Takes what was downloaded in `work` to its place; returns how many songs got there.
     Nothing already there is overwritten. A song that fails stays out, and is said; the
     FLAC of a failed conversion is kept (see _keep).
+    `folder`: inside the music folder, '' for the library itself. `resolver`: utils.folder_match, for the ones that go to the library.
     What was converted leaves `work`, so this can be called after every batch."""
     from mutagen import MutagenError
-    dest_root = os.path.join(out_path, FOLDER, NAMES[fmt])
+    dest_root = os.path.join(out_path, folder)
     delivered, folders = 0, {}
-    for folder, _dirs, names in os.walk(work):
+    for source_dir, _dirs, names in os.walk(work):
+        rel = in_library = os.path.relpath(source_dir, work)
+        if any(os.path.splitext(n)[1].lower() in AUDIO for n in names):
+            in_library = _library_folder(resolver, source_dir, rel)
         for name in sorted(names):
             stem, ext = os.path.splitext(name)
             if ext.lower() not in AUDIO or name.startswith('.'):
                 continue
-            source = os.path.join(folder, name)
-            rel = os.path.relpath(folder, work)
+            source = os.path.join(source_dir, name)
             try:
                 root, new_ext = dest_root, ext
                 if fmt == 'atmos' and codec(source) not in ATMOS_CODECS:
@@ -251,7 +268,10 @@ def deliver(work: str, out_path: str, fmt: str, log, convert=convert, codec=code
                     root = out_path               # it was a FLAC after all: to the library
                 if fmt in LOSSY:
                     new_ext = LOSSY[fmt][0]
-                target = os.path.normpath(os.path.join(root, rel, stem + new_ext))
+                if fmt == 'atmos':
+                    stem += ATMOS_MARK
+                where = in_library if root == out_path or not folder else rel
+                target = os.path.normpath(os.path.join(root, where, stem + new_ext))
                 if os.path.exists(target):
                     log(f'• {name}: already there')
                     if fmt in LOSSY:
@@ -264,15 +284,15 @@ def deliver(work: str, out_path: str, fmt: str, log, convert=convert, codec=code
                 else:
                     shutil.move(source, target)
                 delivered += 1
-                folders[folder] = os.path.dirname(target)
+                folders[source_dir] = os.path.dirname(target)
             except (OSError, subprocess.SubprocessError, MutagenError, ConversionError) as e:
                 log(f'⚠️ {name}: not delivered ({type(e).__name__})')
                 if fmt in LOSSY and os.path.exists(source):
                     _keep(source, rel, out_path, fmt, e, log)
-    for folder, target_folder in folders.items():     # lyrics and covers of what arrived
-        for name in os.listdir(folder):
-            if os.path.splitext(name)[1].lower() in SIDECARS:
+    for source_dir, target_folder in folders.items():     # lyrics and covers of what arrived
+        for name in os.listdir(source_dir):
+            if os.path.splitext(name)[1].lower() in SIDECARS and not name.startswith('.'):
                 target = os.path.join(target_folder, name)
                 if not os.path.exists(target):
-                    shutil.copyfile(os.path.join(folder, name), target)
+                    shutil.copyfile(os.path.join(source_dir, name), target)
     return delivered

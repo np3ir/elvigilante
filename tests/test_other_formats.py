@@ -32,14 +32,33 @@ def test_mp3_leaves_no_flac_and_keeps_the_folders(tmp_path):
     put(work, 'A/Artist/Album/01. Song.flac')
     put(work, 'A/Artist/Album/cover.jpg')
     assert of.deliver(work, out, 'mp3', print, convert=fake_convert) == 1
-    assert files(out) == ['_Otros formatos/MP3/A/Artist/Album/01. Song.mp3',
-                          '_Otros formatos/MP3/A/Artist/Album/cover.jpg']
+    assert files(out) == ['A/Artist/Album/01. Song.mp3', 'A/Artist/Album/cover.jpg']
+
+
+def test_another_folder_when_the_owner_wants_one(tmp_path):
+    work, out = str(tmp_path / 'w'), str(tmp_path / 'music')
+    put(work, 'A/Artist/Album/01. Song.flac')
+    assert of.deliver(work, out, 'mp3', print, convert=fake_convert, folder='Para el carro') == 1
+    assert files(out) == ['Para el carro/A/Artist/Album/01. Song.mp3']
+
+
+def test_the_flac_and_the_lyrics_of_the_library_are_left_alone(tmp_path):
+    work, out = str(tmp_path / 'w'), str(tmp_path / 'music')
+    flac, lyrics = put(out, 'Album/Song.flac', b'mine'), put(out, 'Album/Song.lrc', b'mine')
+    put(work, 'Album/Song.flac')
+    put(work, 'Album/Song.lrc')
+    put(work, 'Album/.orpheus-lyrics-Song.lrc')         # waits for a FLAC delivery: not a file to hand over
+    assert of.deliver(work, out, 'mp3', print, convert=fake_convert) == 1
+    assert files(out) == ['Album/Song.flac', 'Album/Song.lrc', 'Album/Song.mp3']
+    for path in (flac, lyrics):
+        with open(path, 'rb') as f:
+            assert f.read() == b'mine'
 
 
 def test_what_is_already_there_is_not_overwritten(tmp_path):
     work, out = str(tmp_path / 'w'), str(tmp_path / 'music')
     put(work, 'Album/Song.flac')
-    old = put(out, '_Otros formatos/AAC/Album/Song.m4a', b'old')
+    old = put(out, 'Album/Song.m4a', b'old')
     assert of.deliver(work, out, 'aac', print, convert=fake_convert) == 0
     with open(old, 'rb') as f:
         assert f.read() == b'old'
@@ -51,15 +70,15 @@ def test_atmos_keeps_only_songs_with_an_atmos_mix(tmp_path):
     put(work, 'Album/Stereo.flac')
     codec = lambda p: 'eac3' if p.endswith('.m4a') else 'flac'
     assert of.deliver(work, out, 'atmos', print, codec=codec) == 1
-    assert files(out) == ['_Otros formatos/Atmos/Album/Surround.m4a']
+    assert files(out) == ['Album/Surround (Atmos).m4a']     # an AAC of the same song is .m4a too
 
 
-def test_any_sends_a_flac_to_the_library_and_the_rest_apart(tmp_path):
+def test_any_sends_a_flac_to_the_library_wherever_the_rest_goes(tmp_path):
     work, out = str(tmp_path / 'w'), str(tmp_path / 'music')
     put(work, 'Album/One.flac')
     put(work, 'Album/Two.m4a')
-    assert of.deliver(work, out, 'any', print) == 2
-    assert files(out) == ['Album/One.flac', '_Otros formatos/Sin FLAC/Album/Two.m4a']
+    assert of.deliver(work, out, 'any', print, folder='Aparte') == 2
+    assert files(out) == ['Album/One.flac', 'Aparte/Album/Two.m4a']
 
 
 def test_a_failed_conversion_is_said_and_nothing_half_done_stays(tmp_path):
@@ -72,9 +91,9 @@ def test_a_failed_conversion_is_said_and_nothing_half_done_stays(tmp_path):
     said = []
     assert of.deliver(work, out, 'mp3', said.append, convert=broken) == 0
     assert 'not delivered' in said[0]
-    kept = '_Otros formatos/_Errores/MP3/Album/Song.flac'
-    assert files(out) == [kept, '_Otros formatos/_Errores/conversion_errors.log'] and files(work) == []
-    with open(os.path.join(out, of.FOLDER, of.FAILED, 'conversion_errors.log'), encoding='utf-8') as f:
+    kept = '_Errores de conversion/MP3/Album/Song.flac'
+    assert files(out) == [kept, '_Errores de conversion/conversion_errors.log'] and files(work) == []
+    with open(os.path.join(out, of.FAILED, 'conversion_errors.log'), encoding='utf-8') as f:
         line = f.read()
     assert line.count('\n') == 1 and 'MP3' in line and 'Song.flac' in line and 'exit status 1' in line
 
@@ -98,7 +117,7 @@ def test_delivering_again_after_each_batch_only_handles_what_is_new(tmp_path):
     put(work, 'Album/Two.flac')
     assert of.deliver(work, out, 'mp3', said.append, convert=fake_convert) == 1
     assert said == []
-    assert files(out) == ['_Otros formatos/MP3/Album/One.mp3', '_Otros formatos/MP3/Album/Two.mp3']
+    assert files(out) == ['Album/One.mp3', 'Album/Two.mp3']
 
 
 # ---- the real conversion ----
@@ -226,8 +245,8 @@ def test_the_original_is_untouched_and_a_broken_one_leaves_nothing(tmp_path):
     said = []
     assert of.deliver(str(tmp_path / 'bad'), str(tmp_path / 'music'), 'aac', said.append) == 0
     assert 'not delivered' in said[0]
-    assert files(str(tmp_path / 'music')) == ['_Otros formatos/_Errores/AAC/Song.flac',
-                                              '_Otros formatos/_Errores/conversion_errors.log']
+    assert files(str(tmp_path / 'music')) == ['_Errores de conversion/AAC/Song.flac',
+                                              '_Errores de conversion/conversion_errors.log']
     assert os.listdir(os.path.dirname(broken)) == []
 
 
@@ -263,5 +282,5 @@ def test_a_stopped_link_goes_on_where_it_was(tmp_path):
     assert of.Record(config, 'tidal:album:1', 'mp3').present() == {'ESA012239568'}
     assert of.Record(config, 'tidal:album:1', 'aac').present() == set()       # another format
     assert of.Record(config, 'tidal:album:2', 'mp3').present() == set()       # another album has it too
-    os.remove(os.path.join(out, of.FOLDER, 'MP3', 'Album', 'Song.mp3'))
+    os.remove(os.path.join(out, 'Album', 'Song.mp3'))
     assert record.present() == set()                                          # deleted: comes down again

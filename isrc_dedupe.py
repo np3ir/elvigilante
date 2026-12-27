@@ -64,6 +64,9 @@ def make_plan(idx, workers=8, progress=print):
         if any(item is None or item.isrc != isrc for item in items):
             plan['review'].append({'isrc': isrc, 'reason': 'missing, changed ISRC or unreadable audio', 'paths': group_paths})
             continue
+        items = [e for e in items if e.lossless]      # an MP3/AAC beside its FLAC was asked for
+        if len(items) < 2:
+            continue
         if (len({e.channels for e in items}) != 1
                 or max(e.duration for e in items) - min(e.duration for e in items) > 2.0
                 or any(e.lossless and not e.bits for e in items)):

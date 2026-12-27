@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from utils import tidal_videos
+from utils import other_formats, tidal_videos
 
 from . import i18n, messages, naming, settingsfile, update, watch
 from .accounts import Accounts
@@ -37,6 +37,7 @@ templates.env.globals['asset'] = asset
 class SettingsIn(BaseModel):
     quality: str = 'best'
     format: str | None = None
+    formats_folder: str | None = None       # '': in the library
     disabled_services: list[str] = []
     download_videos: bool = False
     parallel: int | None = Field(None, ge=1, le=MAX_PARALLEL)     # None: leave as it is
@@ -196,7 +197,8 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         chosen = settings_of('general').get('video_download_path') or ''
         inside = Path(chosen).relative_to(videos_root).as_posix() if chosen and Path(chosen).is_relative_to(videos_root) else ''
         inside = '' if inside == '.' else inside
-        return render(request, 'ajustes', naming=naming, video_folder=inside, own_videos=bool(videos_dir), video_groups=[
+        return render(request, 'ajustes', naming=naming, video_folder=inside, apart=other_formats.FOLDER,
+                      formats_folder=abq_settings().get('other_formats_folder') or '', own_videos=bool(videos_dir), video_groups=[
             ('folders', tidal_videos.FOLDERS, v_folders, naming.VIDEO_FOLDER_PIECES),
             ('names', tidal_videos.NAMES, v_names, tidal_videos.PIECES)], groups=[
             ('folders', naming.FOLDERS, folders, naming.FOLDER_PIECES), ('names', naming.NAMES, names, naming.NAME_PIECES)])
@@ -272,6 +274,10 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             raise HTTPException(400, 'unknown quality')
         if body.format is not None and body.format not in FORMATS:
             raise HTTPException(400, 'unknown format')
+        try:
+            inside = None if body.formats_folder is None else naming.video_folder(body.formats_folder)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
         off = [s for s in ALL_SERVICES if s in body.disabled_services]
         if len(off) == len(ALL_SERVICES):
             raise HTTPException(400, 'at least one service must stay on')
@@ -279,6 +285,8 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         def change(s):
             cfg = s.setdefault('global', {}).setdefault('artist_best_quality', {})
             cfg['default_quality'], cfg['disabled_services'] = body.quality, off
+            if inside is not None:
+                cfg['other_formats_folder'] = inside
             if body.parallel is not None:
                 cfg['parallel_downloads'] = body.parallel
             s['global'].setdefault('artist_downloading', {})['download_videos'] = body.download_videos
