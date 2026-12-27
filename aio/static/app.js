@@ -23,6 +23,8 @@ async function refreshAccounts() {
   });
 }
 
+api('POST', '/api/timezone', { name: Intl.DateTimeFormat().resolvedOptions().timeZone });
+
 api('GET', '/api/update').then(({ data }) => {
   if (!data.version) return;
   $('#update-version').textContent = data.version;
