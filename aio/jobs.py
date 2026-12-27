@@ -250,7 +250,9 @@ class JobQueue:
                     line = line.strip()
                     if not line:
                         continue
-                    job.progress = line
+                    # "Track 5/48" stays while that song's own lines go by
+                    if not job.progress.startswith('Track ') or line.startswith(('Track ', '[', '•', 'To download:', '=== TOTAL', 'Checked ', 'probed ')):
+                        job.progress = line
                     job._tail.append(line)
                     if line.startswith('[' if videos else RESULT_MARKS):
                         results.append(line)

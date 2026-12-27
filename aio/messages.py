@@ -29,6 +29,8 @@ _RULES = [
      r'\1 archivo(s) descargados parecen mal (se conservan); anotados en abq_pendientes.csv', None),
     (r'videos: (\d+) new, (\d+) already there, (\d+) failed',
      r'videos: \1 nuevos, \2 ya las tenías, \3 con error', None),
+    (r'^• videos: none in this link$', 'Videos: este enlace no tiene', 'Videos: none in this link'),
+    (r'^• videos: only TIDAL playlists have them$', 'Videos: solo las playlists de TIDAL los traen', 'Videos: only TIDAL playlists have them'),
     (r'videos: skipped, TIDAL has no clear artist called (.*)',
      r'videos: omitidos, TIDAL no tiene un artista claro llamado \1', None),
     (r': done$', ': listo', None),
@@ -76,7 +78,10 @@ def progress(line, lang):
     es = lang == 'es'
     if not line:
         return ''
-    checked = re.match(r'Checked (\d+/\d+) ', line)
+    track = re.match(r'Track (\d+)/(\d+)$', line)
+    if track:
+        return f'Canción {track[1]} de {track[2]}' if es else f'Song {track[1]} of {track[2]}'
+    checked = re.match(r'(?:Checked|probed) (\d+/\d+) ', line)
     if checked:
         return f'{"Buscando" if es else "Searching"}: {checked[1]}'
     if re.match(r'(\[\d+/\d+\]|\[lyrics\]|To download:|•|✔|⚠)', line):

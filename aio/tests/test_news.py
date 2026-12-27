@@ -1,0 +1,82 @@
+"""2.6.0: videos of playlists, a visible update notice and a useful progress line."""
+import sys
+import time
+
+import pytest
+
+from aio import messages, update
+from aio.jobs import JobQueue
+from utils import tidal_videos
+
+LIST = '11111111-2222-3333-4444-555555555555'
+
+
+class Core:
+    def __init__(self, on):
+        self.settings = {'global': {'artist_downloading': {'download_videos': on}}}
+
+
+@pytest.fixture
+def ran(monkeypatch):
+    calls = []
+    monkeypatch.setattr(tidal_videos, 'run', lambda orpheus, links, out=None: calls.extend(links) or 0)
+    return calls
+
+
+def test_the_videos_of_a_tidal_playlist(ran):
+    tidal_videos.of_playlist(Core(True), 'tidal', LIST)
+    tidal_videos.of_playlist(Core(False), 'tidal', LIST)
+    assert ran == [f'https://tidal.com/playlist/{LIST}']
+
+
+def test_other_playlists_say_why_there_are_no_videos(ran, capsys):
+    tidal_videos.of_playlist(Core(True), 'deezer', '1')
+    said = capsys.readouterr().out.strip()
+    assert not ran and messages.summary(said, 'es') == 'Videos: solo las playlists de TIDAL los traen'
+    assert messages.summary(said, 'en') == 'Videos: only TIDAL playlists have them'
+
+
+def test_no_videos_is_said():
+    assert messages.summary('• videos: none in this link', 'es') == 'Videos: este enlace no tiene'
+    assert messages.summary('• videos: none in this link', 'en') == 'Videos: none in this link'
+
+
+def test_progress_says_the_song():
+    assert messages.progress('Track 5/48', 'es') == 'Canción 5 de 48'
+    assert messages.progress('Track 5/48', 'en') == 'Song 5 of 48'
+    assert messages.progress('probed 25/50 ISRCs across services...', 'es') == 'Buscando: 25/50'
+
+
+def test_the_song_number_stays_while_it_downloads(tmp_path):
+    cmd = [sys.executable, '-c', 'import time; print("    Track 2/6"); print("Downloading audio...", flush=True); time.sleep(20)']
+    queue = JobQueue(cmd, tmp_path, tmp_path / 'logs', tmp_path / 's', tmp_path, recover=lambda *a, **k: None)
+    try:
+        job = queue.get(queue.submit('https://tidal.com/album/1', 'best'))
+        for _ in range(100):
+            if job.progress:
+                break
+            time.sleep(0.05)
+        time.sleep(0.3)
+        assert job.progress == 'Track 2/6'
+    finally:
+        queue.cancel_all()
+        queue.close()
+
+
+@pytest.mark.parametrize('current, latest, newer', [
+    ('2.5.0', 'v2.6.0', '2.6.0'), ('2.9.0', 'v2.10.0', '2.10.0'), ('2.6.0', 'v2.6.0', ''),
+    ('2.6.0', 'v2.5.0', ''), ('dev', 'v2.6.0', ''), ('2.5.0', '', ''),
+])
+def test_only_a_newer_version_is_announced(current, latest, newer):
+    assert update.Checker(current, fetch=lambda: latest).newer() == newer
+
+
+def test_no_internet_is_quiet_and_the_answer_is_kept():
+    calls = []
+
+    def fetch():
+        calls.append(1)
+        raise OSError('offline')
+
+    check = update.Checker('2.5.0', fetch=fetch)
+    assert check.newer() == '' and check.newer() == '' and len(calls) == 1

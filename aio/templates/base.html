@@ -17,6 +17,8 @@
     <a class="lang" href="?lang={{ other_lang }}">{{ t('lang_other') }}</a>
   </nav>
 </header>
+<p class="update" id="update" role="status" hidden><strong>{{ t('update_ready') }} <span id="update-version"></span></strong>
+  {{ t('update_how') }} <a href="https://github.com/np3ir/elvigilante/releases/latest" target="_blank" rel="noopener">{{ t('update_news') }}</a></p>
 <main>
 {% block content %}{% endblock %}
 </main>

@@ -202,6 +202,19 @@ def of_artist(orpheus, service, artist_id, name=None):
         print(f'• videos: {_said(error)}')
 
 
+def of_playlist(orpheus, service, playlist_id):
+    """The videos inside a TIDAL playlist, with the same switch as the artist's ones. Never raises."""
+    if not orpheus.settings['global'].get('artist_downloading', {}).get('download_videos'):
+        return
+    if service != 'tidal':
+        print('• videos: only TIDAL playlists have them')
+        return
+    try:
+        run(orpheus, [f'https://tidal.com/playlist/{playlist_id}'])
+    except Exception as error:
+        print(f'• videos: {_said(error)}')
+
+
 def run(orpheus, links, out=None):
     """`orpheus videos <links>`. Into `out`, else the videos folder of the settings, else <download folder>/Videos.
     Returns how many failed."""
@@ -245,7 +258,8 @@ def run(orpheus, links, out=None):
             except Exception as error:
                 print(f'{label}: {_said(error)}')
                 failed += 1
-    print(f'• videos: {new} new, {had} already there, {failed} failed')
+    print(f'• videos: {new} new, {had} already there, {failed} failed' if new or had or failed
+          else '• videos: none in this link')
     return failed
 
 

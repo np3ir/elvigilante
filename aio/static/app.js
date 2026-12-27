@@ -23,6 +23,12 @@ async function refreshAccounts() {
   });
 }
 
+api('GET', '/api/update').then(({ data }) => {
+  if (!data.version) return;
+  $('#update-version').textContent = data.version;
+  $('#update').hidden = false;
+});
+
 if (page === 'inicio') {
   const form = $('#job-form'), msg = $('#job-msg');
   form.addEventListener('submit', async ev => {

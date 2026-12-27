@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from utils import tidal_videos
 
-from . import i18n, messages, naming, settingsfile
+from . import i18n, messages, naming, settingsfile, update
 from .accounts import Accounts
 from .apple import ALL_SERVICES, Apple
 from .jobs import QUALITIES, JobQueue, extract_links
@@ -206,6 +206,12 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             g.setdefault('formatting', {})[naming.VIDEO_SETTING] = template
         settingsfile.update(settings_path, change)
         return {'ok': True}
+
+    checker = update.Checker(os.environ.get('AIO_VERSION', 'dev'))
+
+    @app.get('/api/update')
+    def newer_version():
+        return {'version': checker.newer()}
 
     @app.get('/health')
     def health():
