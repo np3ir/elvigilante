@@ -2810,6 +2810,7 @@ def main():
                         hits += 1
                 log(f'  applemusic: {hits} more recording(s) with lossless ALAC')
             _drop_foreign_credits(union, src_set, artist_name)
+            unfound = 0
         else:
             # ---- track / album / playlist: read the source ISRCs, then look each
             # recording up on every service and keep the best FLAC ----
@@ -2832,6 +2833,7 @@ def main():
                 if len(isrcs) > 25 and i % 25 == 0:
                     log(f'  probed {i}/{len(isrcs)} ISRCs across services...')
             log(f'\nChecked {len(union)}/{len(isrcs)} recording(s) available on {", ".join(active)}')
+            unfound = len(set(isrcs) - set(union))     # no service has them: still "no FLAC source"
             if spared:
                 log(f'  Deezer not asked for {spared} recording(s) another service has above CD quality')
 
@@ -2866,7 +2868,7 @@ def main():
             fill_missing_facts([i for i, have in library.items() if not have])
         other_isrc = 0
         plan = []  # (isrc, ordered_services)
-        no_source = 0
+        no_source = unfound
         upgrades = 0
         only_search = []  # (isrc, cands): found only on search-only services, never downloaded
         for isrc, cands in union.items():
