@@ -51,6 +51,8 @@ carpetas que tu música (las sirven TIDAL y Deezer). Sin carpeta, no se guardan.
 ignora lo demás (por ejemplo `abq` o `;`). Se bajan uno tras otro; si uno falla, sigue con el próximo. La lista se
 guarda: si reinicias el programa o la PC, continúa donde quedó.
 
+**Quitar terminadas** (o la **×** de una tarjeta) limpia la lista; tu música no se toca.
+
 Para ordenar la cola: **Bajar primero** en una tarjeta en espera, **Ver toda la cola** y su buscador, o marca **Poner al principio** al añadir un enlace.
 
 En **Ajustes**, **Descargas a la vez** (de 1 a 4) reparte la lista entre varias descargas.
@@ -169,6 +171,8 @@ music (TIDAL and Deezer serve them). Without a folder they are not saved. In `.e
 **Many at once:** paste your whole list in the box, or load it from a `.txt` file. The links are taken and the rest
 is ignored (for example `abq` or `;`). They are downloaded one after another; if one fails, it goes on with the next.
 The list is saved: if you restart the program or the computer, it continues where it stopped.
+
+**Clear finished** (or the **×** on a card) tidies the list; your music is not touched.
 
 To sort the queue: **Download next** on a waiting card, **Show the whole queue** and its search box, or tick **Put at the front** when adding a link.
 

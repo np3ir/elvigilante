@@ -130,6 +130,25 @@ class JobQueue:
             for job in list(self._jobs.values()):
                 self.cancel(job.id)
 
+    def remove(self, job_id: str) -> bool:
+        """Takes a finished one off the list. No file is touched."""
+        with self._cv:
+            job = self._jobs.get(job_id)
+            if job is None or job.state not in ('done', 'failed', 'cancelled'):
+                return False
+            del self._jobs[job_id]
+            self._save()
+        return True
+
+    def clear_done(self) -> int:
+        """Failed ones stay, so they can be retried."""
+        with self._cv:
+            gone = [j.id for j in self._jobs.values() if j.state in ('done', 'cancelled')]
+            for job_id in gone:
+                del self._jobs[job_id]
+            self._save()
+        return len(gone)
+
     def retry_failed(self) -> int:
         with self._cv:
             active = {(j.url, j.quality) for j in self._jobs.values() if j.state in ('queued', 'running')}

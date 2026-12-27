@@ -51,6 +51,7 @@ if (page === 'inicio') {
     if (!confirm(T.cancel_all_ask)) return;
     await api('POST', '/api/jobs/cancel-all'); refreshJobs();
   });
+  $('#clear-done').addEventListener('click', async () => { await api('POST', '/api/jobs/clear-done'); refreshJobs(); });
   let whole = false;
   $('#show-all').addEventListener('click', ev => {
     whole = !whole;
@@ -71,7 +72,8 @@ if (page === 'inicio') {
   }
   function count(all) {
     const n = state => all.filter(j => j.state === state).length;
-    $('#batch').hidden = all.length < 2 && !n('failed');
+    $('#batch').hidden = all.length < 2 && !n('failed') && !n('done') && !n('cancelled');
+    $('#clear-done').hidden = !(n('done') + n('cancelled'));
     $('#batch-count').textContent = [`${T.st_running}: ${n('running')}`, `${T.batch_done}: ${n('done')} / ${all.length}`,
       `${T.batch_waiting}: ${n('queued')}`, `${T.batch_failed}: ${n('failed')}`].join(' · ');
     $('#retry-failed').hidden = !n('failed');
@@ -109,6 +111,14 @@ if (page === 'inicio') {
         up.setAttribute('aria-label', `${T.first_button}: ${j.url}`);
         up.addEventListener('click', async () => { up.disabled = true; await api('POST', `/api/jobs/${j.id}/first`); refreshJobs(); });
         li.append(' ', up);
+      }
+      if (['done', 'failed', 'cancelled'].includes(j.state)) {
+        const x = el('button', 'remove', '×');
+        x.dataset.key = `remove ${j.id}`;
+        x.title = T.remove_button;
+        x.setAttribute('aria-label', `${T.remove_button}: ${j.url}`);
+        x.addEventListener('click', async () => { x.disabled = true; await api('POST', `/api/jobs/${j.id}/remove`); refreshJobs(); });
+        li.prepend(x);
       }
       return li;
     }) : [el('li', 'empty', T.queue_empty)]));

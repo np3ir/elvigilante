@@ -240,6 +240,16 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         app.state.queue.cancel_all()
         return {'ok': True}
 
+    @app.post('/api/jobs/clear-done')
+    def clear_done():
+        return {'removed': app.state.queue.clear_done()}
+
+    @app.post('/api/jobs/{job_id}/remove')
+    def remove(job_id: str):
+        if not app.state.queue.remove(job_id):
+            raise HTTPException(409, 'not finished')
+        return {'ok': True}
+
     @app.post('/api/jobs/retry-failed')
     def retry_failed():
         return {'retried': app.state.queue.retry_failed()}
