@@ -1,6 +1,9 @@
 """Many links at once: the text of a list, a queue that survives a restart."""
+import os
 import sys
 import time
+
+import pytest
 
 from aio.jobs import JobQueue, extract_links
 
@@ -110,3 +113,30 @@ def test_single_links_do_not_pile_up_for_ever(tmp_path):
         assert len(q.list()) == 21
     finally:
         q.close()
+
+
+@pytest.mark.parametrize('limit, together', [(1, 1), (2, 2), (9, 4)])
+def test_as_many_at_once_as_chosen(tmp_path, limit, together):
+    q = JobQueue(SLOW, tmp_path / 'm', tmp_path / 'logs', tmp_path / 'stage', tmp_path,
+                 recover=lambda *a, **k: None, parallel=lambda: limit)
+    try:
+        q.submit_many([f'https://tidal.com/artist/{n}' for n in range(6)], 'best')
+        wait(lambda: states(q).count('running') == together)
+        time.sleep(0.4)
+        assert states(q).count('running') == together
+        q.cancel(q.list()[0].id)                 # only that one stops; the next takes its place
+        wait(lambda: states(q)[0] == 'cancelled' and states(q).count('running') == together)
+    finally:
+        q.cancel_all()
+        wait(lambda: states(q) == ['cancelled'] * 6)
+        q.close()
+
+
+def test_the_folder_another_run_is_creating_survives(tmp_path):
+    from utils.stage_publish import recover_leftovers
+    (tmp_path / 'stage' / 'new').mkdir(parents=True)
+    old = tmp_path / 'stage' / 'old'
+    old.mkdir()
+    os.utime(old, (time.time() - 600,) * 2)
+    recover_leftovers(str(tmp_path / 'stage'), str(tmp_path / 'music'), str(tmp_path), log=lambda *a: None)
+    assert (tmp_path / 'stage' / 'new').is_dir() and not old.exists()

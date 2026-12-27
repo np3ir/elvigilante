@@ -9,14 +9,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from utils import tidal_videos
 
 from . import i18n, messages, naming, settingsfile, update
 from .accounts import Accounts
 from .apple import ALL_SERVICES, Apple
-from .jobs import QUALITIES, JobQueue, extract_links
+from .jobs import MAX_PARALLEL, QUALITIES, JobQueue, extract_links
 from .qobuz_login import QobuzLoginError
 from .security import LocalOnly
 
@@ -28,6 +28,7 @@ class SettingsIn(BaseModel):
     quality: str = 'best'
     disabled_services: list[str] = []
     download_videos: bool = False
+    parallel: int = Field(1, ge=1, le=MAX_PARALLEL)
 
 
 class VideosIn(BaseModel):
@@ -63,6 +64,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     async def lifespan(app):
         queue_kwargs.setdefault('services', lambda: app.state.apple.services())
         queue_kwargs.setdefault('videos_cmd', list(orpheus_cmd))
+        queue_kwargs.setdefault('parallel', lambda: abq_settings().get('parallel_downloads', 1))
         app.state.queue = JobQueue(abq_cmd, music_dir=music_dir, log_dir=config_dir / 'logs',
                                    stage_dir=config_dir / 'staging', config_dir=config_dir,
                                    **queue_kwargs)
@@ -123,6 +125,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
                't': texts.__getitem__, 'version': os.environ.get('AIO_VERSION', 'dev'),
                'texts_json': json.dumps(texts, ensure_ascii=False).replace('</', '<\\/'),
                'quality': cfg.get('default_quality', 'best'),
+               'parallel': cfg.get('parallel_downloads', 1), 'max_parallel': MAX_PARALLEL,
                'disabled': cfg.get('disabled_services') or [],
                'download_videos': bool(settings_of('artist_downloading').get('download_videos')), **extra}
         return templates.TemplateResponse(request, page + '.html', ctx)
@@ -177,6 +180,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         def change(s):
             cfg = s.setdefault('global', {}).setdefault('artist_best_quality', {})
             cfg['default_quality'], cfg['disabled_services'] = body.quality, off
+            cfg['parallel_downloads'] = body.parallel
             s['global'].setdefault('artist_downloading', {})['download_videos'] = body.download_videos
         settingsfile.update(settings_path, change)
         return {'ok': True}

@@ -1,4 +1,5 @@
 """2.6.0: videos of playlists, a visible update notice and a useful progress line."""
+import json
 import sys
 import time
 
@@ -80,3 +81,19 @@ def test_no_internet_is_quiet_and_the_answer_is_kept():
 
     check = update.Checker('2.5.0', fetch=fetch)
     assert check.newer() == '' and check.newer() == '' and len(calls) == 1
+
+
+def test_how_many_at_once_is_saved_in_settings(tmp_path):
+    from fastapi.testclient import TestClient
+    from aio.app import create_app
+    data, music = tmp_path / 'data', tmp_path / 'music'
+    (data / 'config').mkdir(parents=True)
+    music.mkdir()
+    path = data / 'config' / 'settings.json'
+    path.write_text('{"global": {}}', encoding='utf-8')
+    head = {'Host': 'localhost', 'Origin': 'http://localhost'}
+    with TestClient(create_app(data_dir=data, music_dir=music, abq_cmd=['x'])) as client:
+        assert client.post('/api/settings', json={'quality': 'best', 'parallel': 2}, headers=head).status_code == 200
+        assert json.loads(path.read_text(encoding='utf-8'))['global']['artist_best_quality']['parallel_downloads'] == 2
+        assert client.post('/api/settings', json={'quality': 'best', 'parallel': 9}, headers=head).status_code == 422
+        assert '<option value="2" selected>' in client.get('/ajustes?lang=es', headers=head).text
