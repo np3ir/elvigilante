@@ -2350,7 +2350,7 @@ def any_quality_url(core, isrc):
     """A link to a recording no service has in FLAC: TIDAL's version of it, else Deezer's."""
     # asked again: the cache of the FLAC search keeps no id for a version without FLAC
     for version in (_tidal_guest_isrc_query([isrc]) or {}).get(isrc) or []:
-        if version[0]:
+        if version[0] and version[4] is not False:      # False: there, but it cannot be played
             return track_url('tidal', version[0])
     r = _deezer_public(core, f'/track/isrc:{isrc}', f'ISRC {isrc}') or {}
     return track_url('deezer', r['id']) if r.get('id') and r.get('readable') is not False else None
@@ -2575,7 +2575,8 @@ def main():
 
     ap = argparse.ArgumentParser(
         description='Download an artist/album/playlist/track/mix as best-quality FLAC across '
-                    'Tidal/Deezer/Qobuz/Apple Music (matched by ISRC; Apple ALAC is converted to FLAC).')
+                    'Tidal/Deezer/Qobuz/Apple Music (matched by ISRC; Apple ALAC is converted to FLAC). '
+                    'Other formats: --format and --any-if-no-flac.')
     ap.add_argument('url', help='Tidal/Deezer/Qobuz/Spotify URL: artist, album, playlist or track '
                                 '(or a tidal.com/mix/... link). '
                                 '(Spotify is a metadata-only source: audio comes from the other services.)')

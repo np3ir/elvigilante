@@ -135,3 +135,54 @@ def test_what_was_never_read_is_picked_up_again_after_a_restart(tmp_path):
         time.sleep(0.05)
     assert store.unread() == []
     watcher.close()
+
+
+def test_paused_or_removed_links_are_left_alone(tmp_path):
+    store = watch.Store(tmp_path / 'watch.db')
+    store.add(LIST)
+    store.pause(LIST, True)
+    assert store.due(time.time(), [LIST]) == []
+    store.remove(LIST)
+    store.done(LIST, 'L', {'1': 'a'}, 0, time.time())         # its check was still going
+    store.add(LIST)
+    assert store.new_items(LIST, {'2': 'b'}) == {}             # a first look again, nothing kept
+
+
+def test_the_same_name_on_the_same_service_is_another_artist(tmp_path):
+    store = watch.Store(tmp_path / 'watch.db')
+    store.add('https://tidal.com/artist/1', 'Adela')
+    other = {'url': 'https://tidal.com/artist/2', 'name': 'ADELA'}
+    assert store.not_watched([other, {'url': 'https://www.deezer.com/artist/9', 'name': 'Adela'}]) == [other]
+
+
+def test_the_daily_check_runs_once_a_day(tmp_path):
+    watcher = watch.Watcher(watch.Store(tmp_path / 'watch.db'), [sys.executable, '-c', 'pass'], None, lambda: 'best')
+    asked = []
+    watcher.start = lambda urls=None: asked.append(urls) or True
+    watcher.daily()
+    watcher.daily()
+    assert len(asked) == 1
+    watcher.store.set('daily_at', str(time.time() - watch.CHECK_EVERY - 1))
+    watcher.daily()
+    assert len(asked) == 2
+    watcher.close()
+
+
+def test_a_checker_that_dies_is_said_and_forgotten_after_a_good_run(tmp_path):
+    store = watch.Store(tmp_path / 'watch.db')
+    watcher = watch.Watcher(store, [sys.executable, '-c', 'import sys; sys.stdin.read(); sys.exit(3)'], None, lambda: 'best')
+    store.add(LIST)
+    for expected, cmd in ((True, None), (False, [sys.executable, '-c', 'import sys; sys.stdin.read()'])):
+        watcher.check_cmd = cmd or watcher.check_cmd
+        assert watcher.start([LIST])
+        for _ in range(200):
+            if not watcher.running:
+                break
+            time.sleep(0.05)
+        assert bool(store.get('last_error')) is expected
+    watcher.close()
+
+
+def test_qobuz_interpreter_links_are_read_as_artists():
+    import watch_check
+    assert watch_check.read_link(None, 'https://www.qobuz.com/us-en/interpreter/someone/9') == ('qobuz', 'artist', '9')

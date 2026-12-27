@@ -60,11 +60,15 @@ class Store:
         return url
 
     def not_watched(self, artists: list[dict]) -> list[dict]:
-        """Leaves out those already watched, by link or by name (the same artist on another service)."""
+        """Leaves out those already watched, by link, or by name on another service.
+        Two artists of one service with the same name are two artists."""
         with self._db() as db:
             rows = db.execute("SELECT url, name FROM watched WHERE kind='artist'").fetchall()
-        urls, names = {r[0] for r in rows}, {(r[1] or '').casefold() for r in rows}
-        return [a for a in artists if a['url'] not in urls and a['name'].casefold() not in names]
+        urls, names = {r[0] for r in rows}, {}
+        for url, name in rows:
+            names.setdefault((name or '').casefold(), set()).add(urlsplit(url).netloc)
+        return [a for a in artists if a['url'] not in urls
+                and not names.get(a['name'].casefold(), set()) - {urlsplit(a['url']).netloc}]
 
     def remove(self, url: str):
         with self._db() as db:
@@ -98,7 +102,8 @@ class Store:
         with self._db() as db:
             if urls:
                 marks = ','.join('?' * len(urls))
-                return [r[0] for r in db.execute(f'SELECT url FROM watched WHERE url IN ({marks})', list(urls))]
+                return [r[0] for r in db.execute(f'SELECT url FROM watched WHERE paused=0 AND url IN ({marks})',
+                                                 list(urls))]
             query = 'SELECT url FROM watched WHERE kind=? AND paused=0 AND checked<? ORDER BY checked LIMIT ?'
             return [r[0] for kind, limit in (('playlist', -1), ('artist', ARTISTS_PER_RUN))
                     for r in db.execute(query, (kind, now - CHECK_EVERY, limit))]
@@ -109,6 +114,10 @@ class Store:
             query = 'SELECT url FROM watched WHERE kind=? AND paused=0 AND checked=0 LIMIT ?'
             return [r[0] for kind, limit in (('playlist', -1), ('artist', ARTISTS_PER_RUN))
                     for r in db.execute(query, (kind, limit))]
+
+    def watched(self, url: str) -> bool:
+        with self._db() as db:
+            return db.execute('SELECT 1 FROM watched WHERE url=?', (url,)).fetchone() is not None
 
     def new_items(self, url: str, items: dict) -> dict:
         """What was not there before. The very first look at a link only takes note."""
@@ -122,7 +131,10 @@ class Store:
     def done(self, url: str, name: str, items, found: int, now: float):
         """Call once the new ones are safely in the queue."""
         with self._db() as db:
-            db.execute('BEGIN')
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute('SELECT 1 FROM watched WHERE url=?', (url,)).fetchone():
+                db.execute('ROLLBACK')            # removed meanwhile: leave nothing behind
+                return
             db.executemany('INSERT OR IGNORE INTO seen VALUES(?, ?)', ((url, str(i)) for i in items))
             db.execute("UPDATE watched SET name=COALESCE(NULLIF(?, ''), name), checked=?, found=?, error='' "
                        'WHERE url=?', (name, now, found, url))
@@ -176,6 +188,7 @@ class Watcher:
         self.quality, self.env, self.log = quality, env, log
         self.running, self.done_now, self.total = False, 0, 0
         self._lock = threading.Lock()
+        self._asking = threading.Lock()       # one playlist at a time is read for its artists
         self._waiting = []                    # links asked for while a check was running
         self._closed = threading.Event()
         self._proc = None
@@ -201,9 +214,10 @@ class Watcher:
         if kind != 'playlist':
             raise ValueError('not a playlist link')
         try:
-            out = subprocess.run(self.check_cmd, input=json.dumps({'artists': url}), capture_output=True,
-                                 text=True, encoding='utf-8', errors='replace', timeout=600,
-                                 env=self.env() if self.env else None).stdout
+            with self._asking:
+                out = subprocess.run(self.check_cmd, input=json.dumps({'artists': url}), capture_output=True,
+                                     text=True, encoding='utf-8', errors='replace', timeout=600,
+                                     env=self.env() if self.env else None).stdout
             result = json.loads(next(line for line in reversed(out.splitlines()) if line.startswith('{')))
         except (OSError, subprocess.TimeoutExpired, StopIteration) as e:
             raise RuntimeError(str(e) or 'no answer') from e
@@ -212,21 +226,31 @@ class Watcher:
         return self.store.not_watched(result['artists'])
 
     def close(self):
-        self._closed.set()
-        if self._proc and self._proc.poll() is None:
-            self._proc.kill()
+        with self._lock:                      # a check being started is seen here, or sees _closed
+            self._closed.set()
+            if self._proc and self._proc.poll() is None:
+                self._proc.kill()
+                self.store.set('daily_at', '0')   # cut short: again when the program is back
 
     def _daily(self):
         while not self._closed.wait(600):
             if self.store.get('daily') == '1':
-                self.start()
+                self.daily()
+
+    def daily(self):
+        """One run a day, so a long list of artists is spread over the days."""
+        if time.time() - float(self.store.get('daily_at', '0')) >= CHECK_EVERY and self.start():
+            self.store.set('daily_at', str(time.time()))
 
     def _run(self, due):
         try:
             with open(self.log or (self.store.path.parent / 'watch.log'), 'w', encoding='utf-8') as log:
-                self._proc = subprocess.Popen(self.check_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                              stderr=log, text=True, encoding='utf-8', errors='replace',
-                                              env=self.env() if self.env else None)
+                with self._lock:
+                    if self._closed.is_set():
+                        return
+                    self._proc = subprocess.Popen(self.check_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                                  stderr=log, text=True, encoding='utf-8', errors='replace',
+                                                  env=self.env() if self.env else None)
                 self._proc.stdin.write(json.dumps(due))
                 self._proc.stdin.close()
                 for line in self._proc.stdout:
@@ -234,7 +258,9 @@ class Watcher:
                         self._take(json.loads(line))
                     else:
                         log.write(line)
-                self._proc.wait()
+                code = self._proc.wait()
+                if not self._closed.is_set():
+                    self.store.set('last_error', f'watch_check: {code} (watch.log)' if code else '')
         except (OSError, ValueError, sqlite3.Error) as e:
             self.store.set('last_error', str(e)[:300])
         finally:
@@ -248,6 +274,8 @@ class Watcher:
         if self._closed.is_set() or not url:
             return
         self.done_now += 1
+        if not self.store.watched(url):   # removed while it was being read
+            return
         items = result.get('items')
         if not items:                     # an empty answer must never make everything look new next time
             self.store.failed(url, result.get('error') or 'empty', now)

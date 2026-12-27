@@ -213,3 +213,10 @@ def test_the_chosen_format_reaches_abq_and_survives_a_restart(tmp_path, monkeypa
     again = queue()
     assert (again.get(mp3).fmt, again.get(mp3).any_quality, again.get(flac).fmt) == ('mp3', True, 'flac')
     again.close()
+
+
+def test_options_a_job_does_not_use_make_no_second_job():
+    from aio.jobs import VIDEOS, Job, same
+    assert same(Job('1', 'u', VIDEOS, fmt='mp3')) == same(Job('2', 'u', VIDEOS))
+    assert same(Job('1', 'u', 'best', fmt='atmos', any_quality=True)) == same(Job('2', 'u', 'lossless', fmt='atmos'))
+    assert same(Job('1', 'u', 'best', fmt='mp3')) != same(Job('2', 'u', 'best'))

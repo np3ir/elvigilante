@@ -68,6 +68,7 @@ class JobIn(BaseModel):
 def _job_out(job, request):
     lang = i18n.pick_lang(request.query_params.get('lang'), request.headers.get('accept-language'))
     return {'id': job.id, 'url': job.url, 'quality': job.quality, 'state': job.state,
+            'format': job.fmt, 'any_quality': job.any_quality,
             'progress': messages.progress(job.progress, lang), 'summary': messages.summary(job.summary, lang)}
 
 
@@ -241,7 +242,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     def watch_daily(body: WatchIn):
         app.state.watcher.store.set('daily', '1' if body.on else '')
         if body.on:
-            app.state.watcher.start()
+            app.state.watcher.daily()
         return {'ok': True}
 
     @app.post('/api/watch/check')

@@ -518,5 +518,7 @@ def test_a_song_tidal_does_not_have_is_taken_from_deezer(monkeypatch):
     monkeypatch.setattr(abq, '_tidal_guest_isrc_query', lambda c: {})
     monkeypatch.setattr(abq, '_deezer_public', lambda *a: {'id': 5, 'readable': True})
     assert abq.any_quality_url(None, 'X2') == 'https://www.deezer.com/track/5'
+    monkeypatch.setattr(abq, '_tidal_guest_isrc_query', lambda c: {'X2': [('77', 0, 0.0, '1', False)]})   # not playable
+    assert abq.any_quality_url(None, 'X2') == 'https://www.deezer.com/track/5'
     monkeypatch.setattr(abq, '_deezer_public', lambda *a: {})
     assert abq.any_quality_url(None, 'X2') is None

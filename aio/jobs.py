@@ -40,7 +40,11 @@ FORMATS = ('flac', 'mp3', 'aac', 'atmos')
 
 
 def same(job) -> tuple:
-    """What makes two jobs one download."""
+    """What makes two jobs one download: only the options that job uses."""
+    if job.quality == VIDEOS:
+        return job.url, VIDEOS
+    if job.fmt == 'atmos':
+        return job.url, 'atmos'
     return job.url, job.quality, job.fmt, job.any_quality
 
 

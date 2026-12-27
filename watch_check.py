@@ -124,7 +124,7 @@ def read_link(core, url):
         pid = abq._apple_playlist_id(url)
         service, kind, mid = 'applemusic', 'playlist' if pid else 'artist', pid or url.rstrip('/').split('/')[-1]
     else:
-        service, kind, mid = abq.parse_media_url(url)
+        service, kind, mid = abq.parse_media_url(url.replace('/interpreter/', '/artist/'))   # Qobuz's word for it
     if service == 'applemusic' and not abq._apple_api(core):
         raise RuntimeError('Apple Music: not signed in')
     return service, kind, mid

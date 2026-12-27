@@ -100,6 +100,7 @@ if (page === 'inicio') {
       const at = jobs.filter(x => x.state === 'running');      // "Downloading 1 of 2"
       const which = j.state === 'running' && at.length > 1 ? ` ${at.indexOf(j) + 1} / ${at.length}` : '';
       li.append(el('div', 'state', T['st_' + j.state] + which), el('div', 'url', j.url));
+      if (j.format !== 'flac' && j.quality !== 'video') li.append(el('div', 'small', T['f_' + j.format]));
       const text = j.state === 'running' ? j.progress : j.summary;
       if (text) li.append(el('pre', '', text));
       if (j.state === 'cancelled') li.append(el('div', 'small', T.cancelled_note));

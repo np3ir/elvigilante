@@ -28,7 +28,7 @@ def codec_of(path: str) -> str:
 
 def convert(source: str, target: str, fmt: str, run=subprocess.run):
     """Tags and cover go along. Written beside the target first: never half a file."""
-    part = f'{target}.part{LOSSY[fmt][0]}'
+    part = f'{target}.{os.getpid()}.part{LOSSY[fmt][0]}'     # two downloads may share a song
     cover = ['-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic']
     run(['ffmpeg', '-v', 'error', '-y', '-i', source, '-map', '0:a', *cover, '-map_metadata', '0',
          *LOSSY[fmt][1], part], check=True)
