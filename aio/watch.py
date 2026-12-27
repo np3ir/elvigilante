@@ -98,6 +98,13 @@ class Store:
             return [r[0] for kind, limit in (('playlist', -1), ('artist', ARTISTS_PER_RUN))
                     for r in db.execute(query, (kind, now - CHECK_EVERY, limit))]
 
+    def unread(self) -> list[str]:
+        """Never looked at: a restart can cut the first look short."""
+        with self._db() as db:
+            query = 'SELECT url FROM watched WHERE kind=? AND paused=0 AND checked=0 LIMIT ?'
+            return [r[0] for kind, limit in (('playlist', -1), ('artist', ARTISTS_PER_RUN))
+                    for r in db.execute(query, (kind, limit))]
+
     def new_items(self, url: str, items: dict) -> dict:
         """What was not there before. The very first look at a link only takes note."""
         with self._db() as db:
@@ -168,6 +175,9 @@ class Watcher:
         self._closed = threading.Event()
         self._proc = None
         threading.Thread(target=self._daily, daemon=True).start()
+        unread = store.unread()
+        if unread:
+            self.start(unread)
 
     def start(self, urls=None) -> bool:
         with self._lock:

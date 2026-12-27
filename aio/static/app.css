@@ -49,3 +49,11 @@ button.secondary { margin:0 .5rem .3rem 0; padding:.35rem .9rem; font-weight:400
 .jobs button.remove { float:right; margin:0; padding:.1rem .6rem; background:transparent; color:var(--muted); border:1px solid var(--line); font-size:1.1rem; }
 
 button[data-kind][aria-pressed="false"] { background: transparent; color: inherit; border: 1px solid currentColor; }
+
+/* the watched lists are long: whole screen, one row each */
+body[data-page="vigilados"] main { max-width:none; }
+#watch-list, #found-list { list-style:none; padding:0; }
+#watch-list li { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; padding:.3rem 0; border-bottom:1px solid var(--line); }
+#watch-list strong { flex:1 1 18rem; min-width:0; overflow-wrap:anywhere; }
+#watch-list button { margin:0; padding:.25rem .8rem; font-weight:400; }
+#found-list { columns:16rem; } #found-list li { break-inside:avoid; } #found-list label { margin:0; }

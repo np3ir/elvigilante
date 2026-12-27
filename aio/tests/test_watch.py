@@ -117,3 +117,19 @@ def test_links_added_during_a_check_are_looked_at_right_after(tmp_path):
         time.sleep(0.05)
     assert all(i['checked'] for i in watcher.store.page('playlist')['items'])
     watcher.close()
+
+
+def test_what_was_never_read_is_picked_up_again_after_a_restart(tmp_path):
+    check = tmp_path / 'check.py'
+    check.write_text('import json,sys\n'
+                     'for url in json.load(sys.stdin):\n'
+                     '    print(json.dumps({"url": url, "items": {"1": "x"}}), flush=True)\n')
+    store = watch.Store(tmp_path / 'watch.db')
+    store.add(LIST)
+    watcher = watch.Watcher(store, [sys.executable, str(check)], None, lambda: 'best')
+    for _ in range(100):
+        if not store.unread():
+            break
+        time.sleep(0.05)
+    assert store.unread() == []
+    watcher.close()
