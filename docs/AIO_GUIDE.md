@@ -51,6 +51,11 @@ carpetas que tu música (las sirven TIDAL y Deezer). Sin carpeta, no se guardan.
 ignora lo demás (por ejemplo `abq` o `;`). Se bajan uno tras otro; si uno falla, sigue con el próximo. La lista se
 guarda: si reinicias el programa o la PC, continúa donde quedó.
 
+En **Ajustes**, **Descargas a la vez** (de 1 a 4) reparte la lista entre varias descargas.
+
+Con la casilla de videos de **Ajustes** puesta, las playlists de TIDAL también bajan sus videos. Cuando hay una
+versión nueva, la página lo dice arriba.
+
 La **música** puede estar en una carpeta compartida de la red. En Windows elígela en la ventana (también sirve una
 unidad como `Z:`); en Mac o Linux escribe `//servidor/carpeta`. Iniciar te pide el usuario y la contraseña de esa
 carpeta y los guarda solo en el archivo `.env` de tu equipo (Docker no admite comas en ellos).
@@ -162,6 +167,11 @@ music (TIDAL and Deezer serve them). Without a folder they are not saved. In `.e
 **Many at once:** paste your whole list in the box, or load it from a `.txt` file. The links are taken and the rest
 is ignored (for example `abq` or `;`). They are downloaded one after another; if one fails, it goes on with the next.
 The list is saved: if you restart the program or the computer, it continues where it stopped.
+
+In **Settings**, **Downloads at once** (1 to 4) shares the list among several downloads.
+
+With the videos box of **Settings** on, TIDAL playlists also download their videos. When a new version is out, the
+page says so at the top.
 
 The **music** can be in a shared network folder. On Windows pick it in the window (a drive such as `Z:` works too);
 on Mac or Linux type `//server/folder`. Iniciar asks for that folder's user name and password and keeps them only in

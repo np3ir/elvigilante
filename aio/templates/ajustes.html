@@ -15,6 +15,11 @@
     {% endfor %}
   </fieldset>
   <label class="check"><input type="checkbox" name="download_videos" {% if download_videos %}checked{% endif %}> {{ t('artist_videos') }}</label>
+  <label for="s-parallel">{{ t('parallel_label') }}</label>
+  <select id="s-parallel" name="parallel">
+    {% for n in range(1, max_parallel + 1) %}<option value="{{ n }}" {% if n == parallel %}selected{% endif %}>{{ n }}</option>{% endfor %}
+  </select>
+  <p class="small">{{ t('parallel_help') }}</p>
   <button type="submit">{{ t('save_settings') }}</button>
   <p class="msg" role="status"></p>
 </form>

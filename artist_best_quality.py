@@ -2939,7 +2939,8 @@ def main():
 
         # lyrics of every song of this link that ends up in the library (after delivery)
         lyrics_ready = bool(cfg['lyrics_folder'])
-        videos_ready = mtype == 'artist' and src_service in ALL_SERVICES and not args.lrc_only and not args.limit
+        videos_ready = ((mtype == 'artist' and src_service in ALL_SERVICES) or mtype == 'playlist') \
+            and not args.lrc_only and not args.limit
         if args.lrc_only:
             log('\n--lrc-only: no audio downloaded; saving the missing lyrics of the songs in the library')
             return
@@ -3103,7 +3104,10 @@ def main():
                 log(f'  [lyrics] skipped ({e})')
         if videos_ready and sys.exc_info()[0] is None:
             from utils import tidal_videos
-            tidal_videos.of_artist(core.orpheus, src_service, mid, artist_name)
+            if mtype == 'playlist':
+                tidal_videos.of_playlist(core.orpheus, src_service, mid)
+            else:
+                tidal_videos.of_artist(core.orpheus, src_service, mid, artist_name)
         core.close()
 
 

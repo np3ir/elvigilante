@@ -1,4 +1,4 @@
-"""Download queue: one `abq` run at a time, progress read from its output."""
+"""Download queue: one to MAX_PARALLEL `abq` runs at a time, progress read from their output."""
 import json
 import os
 import re
@@ -17,6 +17,7 @@ from . import settingsfile
 
 QUALITIES = {'best', 'max', 'hires', '24', 'hifi', 'lossless', '16'}
 VIDEOS = 'video'       # TIDAL videos: `orpheus videos` instead of abq
+MAX_PARALLEL = 4
 CANCEL_WAIT = 60       # seconds abq has to deliver the finished songs before it is killed
 RESULT_MARKS = ('To download:', '✔', '⚠', '•', 'Done.', 'Nothing to download.', '[lyrics]')
 
@@ -54,7 +55,7 @@ def _default_recover(staging_dir, final_root, config_dir, **kw):
 
 class JobQueue:
     def __init__(self, abq_cmd, music_dir, log_dir, stage_dir, config_dir,
-                 recover=_default_recover, prepare_cmd=None, services=None, videos_cmd=('orpheus',)):
+                 recover=_default_recover, prepare_cmd=None, services=None, videos_cmd=('orpheus',), parallel=None):
         self.abq_cmd, self.videos_cmd = list(abq_cmd), list(videos_cmd)
         self.music_dir, self.log_dir = Path(music_dir), Path(log_dir)
         self.stage_dir, self.config_dir = Path(stage_dir), Path(config_dir)
@@ -64,12 +65,17 @@ class JobQueue:
         self._pending: deque[str] = deque()
         self._cv = threading.Condition()
         self._closed = False
-        self._proc = None
+        self._procs = {}                  # job id -> running process
+        self._busy = 0
+        self.parallel = parallel          # callable -> how many at once
+        self._ready = threading.Event()   # leftovers delivered and index prepared
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.queue_file = self.config_dir / 'queue.json'
         self._load()
-        self._thread = threading.Thread(target=self._worker, args=(recover, prepare_cmd), daemon=True)
-        self._thread.start()
+        self._threads = [threading.Thread(target=self._worker, args=(n, recover, prepare_cmd), daemon=True)
+                         for n in range(MAX_PARALLEL)]
+        for thread in self._threads:
+            thread.start()
 
     # -- public ---------------------------------------------------------------
     def submit(self, url: str, quality: str) -> str:
@@ -89,7 +95,7 @@ class JobQueue:
                 self._jobs[job.id] = job
                 self._pending.append(job.id)
             self._save()
-            self._cv.notify()
+            self._cv.notify_all()
         return [job.id for job in jobs]
 
     def cancel_all(self):
@@ -107,7 +113,7 @@ class JobQueue:
                 job._tail.clear()
                 self._pending.append(job.id)
             self._save()
-            self._cv.notify()
+            self._cv.notify_all()
         return len(failed)
 
     # -- on disk: a long list must survive a restart --------------------------
@@ -153,14 +159,14 @@ class JobQueue:
                 job.state = 'cancelled'
             else:
                 job.state = 'cancelling'
-                self._stop()
+                self._stop(job_id)
             self._save()
         return True
 
-    def _stop(self):
+    def _stop(self, job_id):
         """Like Ctrl+C on abq and everything it started: it delivers the songs that are
         finished and ends. Half-downloaded ones are temporary files, never delivered."""
-        proc = self._proc
+        proc = self._procs.get(job_id)
         if proc is None or proc.poll() is not None:
             return                       # not started yet: _run stops it as soon as it is
         self._signal(proc, 'SIGINT')
@@ -183,29 +189,53 @@ class JobQueue:
     def close(self):
         with self._cv:
             self._closed = True
-            self._cv.notify()
-        if self._proc and self._proc.poll() is None:
-            self._proc.terminate()
-        self._thread.join(timeout=10)
+            self._cv.notify_all()
+            running = list(self._procs.values())
+        for proc in running:
+            if proc.poll() is None:
+                proc.terminate()
+        self._ready.set()
+        for thread in self._threads:
+            thread.join(timeout=10)
 
     # -- worker ---------------------------------------------------------------
-    def _worker(self, recover, prepare_cmd):
-        self._recover(recover)
-        if prepare_cmd:
-            self.preparing = True
+    def _limit(self) -> int:
+        try:
+            return max(1, min(MAX_PARALLEL, int(self.parallel() or 1))) if self.parallel else 1
+        except (TypeError, ValueError):
+            return 1
+
+    def _worker(self, number, recover, prepare_cmd):
+        if number == 0:                        # one of them gets things ready; the rest wait
             try:
-                with open(self.log_dir / 'prepare.log', 'w', encoding='utf-8') as out:
-                    subprocess.run(prepare_cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                self._recover(recover)
+                if prepare_cmd:
+                    self.preparing = True
+                    with open(self.log_dir / 'prepare.log', 'w', encoding='utf-8') as out:
+                        subprocess.run(prepare_cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
             finally:
                 self.preparing = False
+                self._ready.set()
+        self._ready.wait()
         while True:
             with self._cv:
-                while not self._pending and not self._closed:
-                    self._cv.wait()
+                while not self._closed and (not self._pending or self._busy >= self._limit()):
+                    self._cv.wait(1)           # the limit can be changed in Settings meanwhile
                 if self._closed:
                     return
                 job = self._jobs[self._pending.popleft()]
-            self._run(job)
+                self._busy += 1
+                job.state = 'running'
+            try:
+                self._run(job)
+            except Exception as e:             # one bad job must not leave the queue without a worker
+                job.state, job.summary = 'failed', f'could not start abq: {e}'
+                with self._cv:
+                    self._save()
+            finally:
+                with self._cv:
+                    self._busy -= 1
+                    self._cv.notify_all()
 
     def _recover(self, recover):
         """This queue is the only user of stage_dir and nothing runs yet, so every
@@ -230,9 +260,7 @@ class JobQueue:
         if services:
             cmd += ['--services', services]
         with self._cv:
-            if not job.cancelled:
-                job.state = 'running'
-                self._save()
+            self._save()
         env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
         proc = None
         try:
@@ -241,16 +269,18 @@ class JobQueue:
                                         stdin=subprocess.DEVNULL, text=True, encoding='utf-8',
                                         errors='replace', env=env, start_new_session=True)
                 with self._cv:
-                    self._proc = proc
+                    self._procs[job.id] = proc
                     if job.cancelled:
-                        self._stop()
+                        self._stop(job.id)
                 results = []
                 for line in proc.stdout:
                     log.write(line)
                     line = line.strip()
                     if not line:
                         continue
-                    job.progress = line
+                    # "Track 5/48" stays while that song's own lines go by
+                    if not job.progress.startswith('Track ') or line.startswith(('Track ', '[', '•', 'To download:', '=== TOTAL', 'Checked ', 'probed ')):
+                        job.progress = line
                     job._tail.append(line)
                     if line.startswith('[' if videos else RESULT_MARKS):
                         results.append(line)
@@ -263,6 +293,10 @@ class JobQueue:
             with self._cv:
                 self._save()
             return
+        finally:
+            with self._cv:                 # a retry may already have its own process under this id
+                if self._procs.get(job.id) is proc:
+                    del self._procs[job.id]
         if self._closed:                 # the program is stopping: it stays in the list for next time
             return
         if job.cancelled and 'Done.' not in results:
