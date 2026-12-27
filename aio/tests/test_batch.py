@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+from aio import jobs
 from aio.jobs import JobQueue, extract_links
 
 TXT = 'abq https://tidal.com/artist/1\nabq https://tidal.com/artist/2 ; abq https://tidal.com/artist/3\n\nabq https://tidal.com/artist/1\n'
@@ -13,6 +14,12 @@ URLS = [f'https://tidal.com/artist/{n}' for n in (1, 2, 3)]
 OK = [sys.executable, '-c', 'print("Done.")']
 FAIL_2 = [sys.executable, '-c', 'import sys; sys.exit(sys.argv[1].endswith("/2"))']
 SLOW = [sys.executable, '-c', 'import time; time.sleep(30)']
+
+
+@pytest.fixture(autouse=True)
+def soon_killed(monkeypatch):
+    """Python can swallow a Ctrl+C that arrives while it starts (about 1 in 1600): the kill that follows ends it."""
+    monkeypatch.setattr(jobs, 'CANCEL_WAIT', 2)
 
 
 def queue(tmp_path, cmd):
