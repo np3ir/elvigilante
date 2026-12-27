@@ -23,7 +23,7 @@ async function refreshAccounts() {
   });
 }
 
-api('POST', '/api/timezone', { name: Intl.DateTimeFormat().resolvedOptions().timeZone });
+const zoneSent = api('POST', '/api/timezone', { name: Intl.DateTimeFormat().resolvedOptions().timeZone });
 
 api('GET', '/api/update').then(({ data }) => {
   if (!data.version) return;
@@ -35,6 +35,7 @@ if (page === 'inicio') {
   const form = $('#job-form'), msg = $('#job-msg');
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
+    await zoneSent.catch(() => {});      // so the first download is already dated right
     const r = await api('POST', '/api/jobs',
       { url: form.url.value.trim(), quality: form.quality.value, first: form.elements.first.checked });
     if (r.ok) {

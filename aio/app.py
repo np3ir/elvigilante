@@ -242,7 +242,9 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             raise HTTPException(400, 'unknown time zone')
         if body.name != time_zone():
             zone_file.parent.mkdir(parents=True, exist_ok=True)
-            zone_file.write_text(body.name, encoding='utf-8')
+            part = zone_file.with_suffix('.tmp')          # never leave half a name behind
+            part.write_text(body.name, encoding='utf-8')
+            part.replace(zone_file)
         return {'ok': True}
 
     @app.get('/health')
