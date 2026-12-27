@@ -123,7 +123,7 @@ Luego entra en `http://192.168.1.50:8765` (el usuario puede ser cualquiera). Par
 
 ### Otros formatos
 
-En **Inicio**, el selector **Formato** deja bajar en MP3 320, AAC o Dolby Atmos (solo enlaces de TIDAL). Van aparte, en `_Otros formatos`, y el FLAC del que se convierten no se queda. La casilla **Si no hay FLAC** baja la mejor versión que den TIDAL o Deezer (canción, álbum o playlist).
+En **Inicio**, el selector **Formato** deja bajar en MP3 320, AAC o Dolby Atmos (solo enlaces de TIDAL). Van aparte, en `_Otros formatos`, y el FLAC del que se convierten no se queda. Los AAC salen a 256 kbps; lo que venga en Hi-Res baja a 44.1 o 48 kHz, y los datos (ISRC, BPM, tono…) y la carátula se conservan. Si se detiene, al repetir el enlace sigue donde iba. La casilla **Si no hay FLAC** baja la mejor versión que den TIDAL o Deezer (canción, álbum o playlist).
 
 ### Problemas frecuentes
 
@@ -259,7 +259,7 @@ Then go to `http://192.168.1.50:8765` (any user name). To close it again: `sh re
 
 ### Other formats
 
-On **Home**, the **Format** list downloads MP3 320, AAC or Dolby Atmos (TIDAL links only). They are saved apart, in `_Otros formatos`, and the FLAC they are converted from is not kept. The **If there is no FLAC** box takes the best version TIDAL or Deezer give (song, album or playlist).
+On **Home**, the **Format** list downloads MP3 320, AAC or Dolby Atmos (TIDAL links only). They are saved apart, in `_Otros formatos`, and the FLAC they are converted from is not kept. AAC files are 256 kbps; Hi-Res comes down to 44.1 or 48 kHz, and the tags (ISRC, BPM, key…) and the cover are kept. If it is stopped, the same link goes on where it was. The **If there is no FLAC** box takes the best version TIDAL or Deezer give (song, album or playlist).
 
 ### Common problems
 

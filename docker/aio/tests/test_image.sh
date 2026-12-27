@@ -11,6 +11,8 @@ run() { docker run --rm --entrypoint "" "$IMG" "$@"; }
 check "abq --help"              run abq --help
 check "orpheus --help"          run orpheus --help
 check "ffmpeg"                  run ffmpeg -version
+check "fdkaac and its license"  run sh -c 'command -v fdkaac && test -s /usr/share/doc/libfdk-aac2t64/copyright'
+check "FFmpeg can be shipped"   run sh -c '! ffmpeg -version | grep -q enable-nonfree'
 check "gamdl 5"                 run sh -c 'gamdl --version | grep -q "5\."'
 check "gamdl sign-in library"   run /app/.venv/bin/python -c "from gamdl.api.apple_music.app.client import store_library; store_library()"
 check "no pip conflicts"        run /app/.venv/bin/python -m pip check

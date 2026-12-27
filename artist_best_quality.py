@@ -2667,7 +2667,8 @@ def main():
 
     # Other formats than the library's FLAC: downloaded to a work folder, delivered apart.
     from utils import other_formats
-    other = None
+    other = record = None
+    delivered_apart = 0
     if args.fmt != 'flac':
         other = tempfile.mkdtemp(prefix='abq-format-')
         args.no_dedup = args.no_stage = True      # what the library has in FLAC does not count
@@ -2692,8 +2693,12 @@ def main():
         return stage_box['stage']
 
     def run_batch(urls):
+        nonlocal delivered_apart
         if other:
-            return run_orpheus(urls, dlq, other, dedup_root=other)
+            result = run_orpheus(urls, dlq, other, dedup_root=other)
+            if args.fmt in other_formats.LOSSY:   # batch by batch: a stop loses one batch at most
+                delivered_apart += other_formats.deliver(other, out_path, args.fmt, log, record=record)
+            return result
         stg = get_stage()
         _rc_, out_ = run_orpheus(urls, dlq, stg.run_dir if stg else out_path,
                                  dedup_root=out_path if stg else None)
@@ -2898,6 +2903,10 @@ def main():
                 log(f'  [dedup] disabled ({e})')
                 idx = None
 
+        if args.fmt in other_formats.LOSSY:
+            record = other_formats.Record(CONFIG_DIR, f'{src_service}:{mtype}:{mid}', args.fmt)
+            delivered_before = record.present()
+
         # ---- plan ----
         library = {}       # isrc -> copies in the library under that same ISRC
         if idx is not None:
@@ -2920,6 +2929,9 @@ def main():
                     if library.get(isrc):
                         continue              # already in the library: nothing to report
                     only_search.append((isrc, cands))
+                continue
+            if record and isrc in delivered_before:
+                skipped_have += 1
                 continue
             if args.exact and target == 'hires' and cands[order[0]][1] < 24:
                 continue  # exact hi-res requested, none available
@@ -3148,7 +3160,7 @@ def main():
     finally:
         if other:
             videos_ready = False
-            n = other_formats.deliver(other, out_path, args.fmt, log)
+            n = delivered_apart + other_formats.deliver(other, out_path, args.fmt, log, record=record)
             shutil.rmtree(other, ignore_errors=True)
             name = other_formats.NAMES[args.fmt]
             log(f'✔ {name}: {n} song(s) in {other_formats.FOLDER}/{name}')

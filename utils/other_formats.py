@@ -2,8 +2,10 @@
 there is when no service has a FLAC. They are downloaded to a work folder and delivered
 under "_Otros formatos", apart from the library: the duplicate check never counts them,
 so a lossy copy cannot stop the FLAC of the same song."""
+import contextlib
 import os
 import shutil
+import sqlite3
 import subprocess
 
 FOLDER = '_Otros formatos'
@@ -26,18 +28,154 @@ def codec_of(path: str) -> str:
                           capture_output=True, text=True).stdout.strip().strip(',')
 
 
-def convert(source: str, target: str, fmt: str, run=subprocess.run):
-    """Tags and cover go along. Written beside the target first: never half a file."""
-    part = f'{target}.{os.getpid()}.part{LOSSY[fmt][0]}'     # two downloads may share a song
-    cover = ['-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic']
-    run(['ffmpeg', '-v', 'error', '-y', '-i', source, '-map', '0:a', *cover, '-map_metadata', '0',
-         *LOSSY[fmt][1], part], check=True)
-    os.replace(part, target)
+def _audio_filter(rate: int, bits: int, to_wav: bool) -> list:
+    """Hi-res comes down within its own family (88.2/176.4 -> 44.1, 96/192 -> 48): players
+    trip over more, and it only takes room. What is not hi-res is left as it is."""
+    options = []
+    if rate > 48000:
+        options += [str(44100 if rate % 44100 == 0 else 48000), 'filter_size=64', 'phase_shift=10', 'cutoff=0.97']
+    if to_wav and (bits > 16 or options):
+        options += ['osf=s16', 'dither_method=triangular']
+    return ['-af', 'aresample=' + ':'.join(options)] if options else []
 
 
-def deliver(work: str, out_path: str, fmt: str, log, run=subprocess.run, codec=codec_of) -> int:
+def convert(source: str, target: str, fmt: str):
+    """Tags and cover go along; the source is only read. Made in the work folder and then
+    copied beside the target under another name: never half a file in its place."""
+    from mutagen.flac import FLAC
+    flac = FLAC(source) if source.lower().endswith('.flac') else None
+    ext = LOSSY[fmt][0]
+    base = os.path.join(os.path.dirname(source), f'.{os.getpid()}')
+    made, wav = base + ext, base + '.wav'
+    part = f'{target}.{os.getpid()}.part{ext}'     # two downloads may share a song
+    ffmpeg = ['ffmpeg', '-v', 'error', '-y', '-i', source]
+    # libfdk_aac may not be shipped inside FFmpeg (GPL): its own program, fdkaac, encodes.
+    fdkaac = shutil.which('fdkaac') if fmt == 'aac' and flac else None
+    resample = _audio_filter(flac.info.sample_rate, flac.info.bits_per_sample, bool(fdkaac)) if flac else []
+    try:
+        if fdkaac:
+            subprocess.run([*ffmpeg, '-map', '0:a', *resample, '-c:a', 'pcm_s16le', wav], check=True)
+            subprocess.run([fdkaac, '-S', '-p', '2', '-b', '256000', '-o', made, wav], check=True)
+        else:
+            subprocess.run([*ffmpeg, '-map', '0:a', '-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic',
+                            '-map_metadata', '0', *resample, *LOSSY[fmt][1], made], check=True)
+        if flac:
+            (_tag_mp3 if fmt == 'mp3' else _tag_m4a)(made, flac)
+        shutil.copyfile(made, part)
+        os.replace(part, target)
+    finally:
+        for path in (made, wav, part):
+            if os.path.exists(path):
+                os.remove(path)
+
+
+def _tags_of(flac) -> dict:
+    tags = {}
+    for key, value in flac.tags or []:
+        tags.setdefault(key.upper(), []).append(value)
+    # KEY may hold Mixed In Key's own data: only something as short as a key is one.
+    if 'INITIALKEY' not in tags and len(tags.get('KEY', ['none'])[0]) <= 3:
+        tags['INITIALKEY'] = tags['KEY']
+    return tags
+
+
+def _tag_mp3(path: str, flac):
+    """FFmpeg leaves these in TXXX frames, where players and DJ programs do not look."""
+    from mutagen import id3
+    tags = _tags_of(flac)
+    mp3 = id3.ID3(path, translate=False)
+    for key, frame in (('ARTIST', id3.TPE1), ('ISRC', id3.TSRC), ('BPM', id3.TBPM), ('INITIALKEY', id3.TKEY)):
+        if key in tags:
+            mp3.setall(frame.__name__, [frame(encoding=3, text=tags[key])])
+    for key, frame in (('COMMENT', id3.COMM), ('LYRICS', id3.USLT)):
+        if key in tags:
+            for name in [n for n in mp3 if n.upper() == 'TXXX:' + key]:
+                del mp3[name]
+            mp3.setall(frame.__name__, [frame(encoding=3, lang='eng', desc='', text='\n'.join(tags[key]))])
+    mp3.save(path, v1=0, v2_version=3, v23_sep='; ')
+
+
+M4A_ATOMS = {'TITLE': '\xa9nam', 'ARTIST': '\xa9ART', 'ALBUMARTIST': 'aART', 'ALBUM': '\xa9alb', 'DATE': '\xa9day',
+             'GENRE': '\xa9gen', 'COMPOSER': '\xa9wrt', 'COMMENT': '\xa9cmt', 'LYRICS': '\xa9lyr',
+             'COPYRIGHT': 'cprt', 'DESCRIPTION': 'desc', 'GROUPING': '\xa9grp'}
+
+
+def _tag_m4a(path: str, flac):
+    """MP4 has no field for ISRC, KEY and many others, and FFmpeg drops them: they go in
+    iTunes' free-form fields, where Mp3tag, Picard and DJ programs read them."""
+    from mutagen.mp4 import MP4, MP4Cover
+    tags = _tags_of(flac)
+    audio = MP4(path)
+
+    def number(key):
+        try:
+            return round(float(tags[key][0].split('/')[0]))
+        except (KeyError, ValueError):
+            return 0
+
+    paired = {'TRACKNUMBER', 'TOTALTRACKS', 'DISCNUMBER', 'TOTALDISCS'}
+    for key, values in tags.items():
+        if key in M4A_ATOMS:
+            audio[M4A_ATOMS[key]] = values
+        elif key not in paired:
+            name = 'initialkey' if key == 'INITIALKEY' else key
+            audio['----:com.apple.iTunes:' + name] = [v.encode() for v in values]
+    for atom, key, total in (('trkn', 'TRACKNUMBER', 'TOTALTRACKS'), ('disk', 'DISCNUMBER', 'TOTALDISCS')):
+        if number(key):
+            audio[atom] = [(number(key), number(total))]
+    if 0 < number('BPM') < 65536:
+        audio['tmpo'] = [number('BPM')]           # whole numbers only; the exact one is in BPM
+    if 'ITUNESADVISORY' in tags:
+        audio['rtng'] = [number('ITUNESADVISORY')]
+    formats = {'image/jpeg': MP4Cover.FORMAT_JPEG, 'image/png': MP4Cover.FORMAT_PNG}
+    covers = [MP4Cover(p.data, formats[p.mime]) for p in flac.pictures if p.mime in formats]
+    if covers:
+        audio['covr'] = covers
+    audio.save()
+
+
+class Record:
+    """Which songs of a link were delivered in a format, so a link that was stopped goes on
+    where it was. Per link: the same song may belong in another album or playlist too."""
+
+    def __init__(self, config_dir: str, link: str, fmt: str):
+        self.path, self.link, self.fmt = os.path.join(config_dir, 'other_formats.db'), link, fmt
+
+    def _run(self, sql, *values):
+        with contextlib.closing(sqlite3.connect(self.path, timeout=60)) as db, db:
+            db.execute('CREATE TABLE IF NOT EXISTS delivered '
+                       '(link TEXT, fmt TEXT, isrc TEXT, path TEXT, PRIMARY KEY (link, fmt, isrc))')
+            return db.execute(sql, values).fetchall()
+
+    def add(self, source: str, target: str):
+        """Only a convenience: a song without ISRC or a record that fails stops nothing."""
+        from mutagen import MutagenError
+        from mutagen.flac import FLAC
+        try:
+            for isrc in FLAC(source).get('isrc', [])[:1]:
+                self._run('INSERT OR REPLACE INTO delivered VALUES (?, ?, ?, ?)', self.link, self.fmt, isrc, target)
+        except (MutagenError, sqlite3.Error):
+            pass
+
+    def present(self) -> set:
+        try:
+            rows = self._run('SELECT isrc, path FROM delivered WHERE link = ? AND fmt = ?', self.link, self.fmt)
+        except sqlite3.Error:
+            return set()
+        return {isrc for isrc, path in rows if os.path.exists(path)}
+
+
+def _done(source: str, target: str, record):
+    if record:
+        record.add(source, target)
+    os.remove(source)                             # the downloaded copy, never one of the library
+
+
+def deliver(work: str, out_path: str, fmt: str, log, convert=convert, codec=codec_of, record=None) -> int:
     """Takes what was downloaded in `work` to its place; returns how many songs got there.
-    Nothing already there is overwritten. A song that fails stays out, and is said."""
+    Nothing already there is overwritten. A song that fails stays out, and is said.
+    What was converted leaves `work`, so this can be called after every batch."""
+    from mutagen import MutagenError
     dest_root = os.path.join(out_path, FOLDER, NAMES[fmt])
     delivered, folders = 0, {}
     for folder, _dirs, names in os.walk(work):
@@ -58,15 +196,18 @@ def deliver(work: str, out_path: str, fmt: str, log, run=subprocess.run, codec=c
                 target = os.path.normpath(os.path.join(root, rel, stem + new_ext))
                 if os.path.exists(target):
                     log(f'• {name}: already there')
+                    if fmt in LOSSY:
+                        _done(source, target, record)
                     continue
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 if fmt in LOSSY and ext.lower() != new_ext:
-                    convert(source, target, fmt, run)
+                    convert(source, target, fmt)
+                    _done(source, target, record)
                 else:
                     shutil.move(source, target)
                 delivered += 1
                 folders[folder] = os.path.dirname(target)
-            except (OSError, subprocess.SubprocessError) as e:
+            except (OSError, subprocess.SubprocessError, MutagenError) as e:
                 log(f'⚠️ {name}: not delivered ({type(e).__name__})')
     for folder, target_folder in folders.items():     # lyrics and covers of what arrived
         for name in os.listdir(folder):

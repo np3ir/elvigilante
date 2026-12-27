@@ -5,8 +5,11 @@
 # Apple Music works through gamdl 5: this image contains NO Apple software.
 FROM python:3.13-slim-trixie AS app
 ENV PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      ffmpeg curl ca-certificates \
+# fdkaac encodes AAC with Fraunhofer's libfdk_aac (Debian contrib / non-free). It is a program
+# of its own because an FFmpeg built with that library may not be redistributed.
+RUN sed -i 's/^Components: main$/Components: main contrib non-free/' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update && apt-get install -y --no-install-recommends \
+      ffmpeg fdkaac curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements-core.txt aio/requirements.txt /tmp/req/

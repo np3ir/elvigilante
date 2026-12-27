@@ -68,6 +68,8 @@ También sirvieron, como programas usados y de los que se aprendió:
 | [Symphonia](https://github.com/pdeljanov/Symphonia) (lee ALAC) | MPL-2.0 |
 | libFLAC, con libflac-sys (escribe FLAC) | BSD-3-Clause |
 | [FFmpeg](https://ffmpeg.org) (se instala aparte; la imagen de Docker lo incluye) | LGPL / GPL |
+| [fdkaac](https://github.com/nu774/fdkaac) (nu774), solo en la imagen de Docker: programa que crea los AAC | Zlib |
+| [libfdk-aac](https://github.com/mstorsjo/fdk-aac) (Fraunhofer IIS), la usa fdkaac; [código fuente](https://sources.debian.org/src/fdk-aac/) | [Fraunhofer FDK AAC](LICENSES/fdk-aac-Fraunhofer.txt): no concede licencias de patentes |
 | Python, Docker | sus propias licencias |
 
 El servicio opcional [MusicLink](https://musiclink.one) se usa, con tu propia clave, para traducir enlaces.
@@ -148,6 +150,8 @@ These also helped, as programs that were used and learned from:
 | [Symphonia](https://github.com/pdeljanov/Symphonia) (reads ALAC) | MPL-2.0 |
 | libFLAC, through libflac-sys (writes FLAC) | BSD-3-Clause |
 | [FFmpeg](https://ffmpeg.org) (installed separately; the Docker image includes it) | LGPL / GPL |
+| [fdkaac](https://github.com/nu774/fdkaac) (nu774), only in the Docker image: the program that makes the AAC files | Zlib |
+| [libfdk-aac](https://github.com/mstorsjo/fdk-aac) (Fraunhofer IIS), used by fdkaac; [source code](https://sources.debian.org/src/fdk-aac/) | [Fraunhofer FDK AAC](LICENSES/fdk-aac-Fraunhofer.txt): it grants no patent licenses |
 | Python, Docker | their own licenses |
 
 The optional [MusicLink](https://musiclink.one) service is used, with your own key, to translate links.
