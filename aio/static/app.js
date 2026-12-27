@@ -62,11 +62,12 @@ if (page === 'inicio') {
   // A list of hundreds is not drawn whole unless asked: what runs, what comes next, what failed, the last finished.
   function shown(all) {
     const wanted = $('#search').value.trim().toLowerCase();
-    const found = wanted ? all.filter(j => j.url.toLowerCase().includes(wanted)) : all;
+    const words = wanted.split(/\s+/);           // "apple music" finds music.apple.com
+    const found = wanted ? all.filter(j => words.every(w => j.url.toLowerCase().includes(w))) : all;
     const of = (...states) => found.filter(j => states.includes(j.state));
     const every = whole || wanted;
     return [...of('running', 'cancelling'), ...of('queued').slice(0, every ? undefined : 5),
-            ...of('failed').slice(-50), ...of('done', 'cancelled').slice(every ? 0 : -10).reverse()];
+            ...of('failed').slice(every ? 0 : -50), ...of('done', 'cancelled').slice(every ? 0 : -10).reverse()];
   }
   function count(all) {
     const n = state => all.filter(j => j.state === state).length;

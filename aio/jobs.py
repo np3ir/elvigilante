@@ -132,7 +132,13 @@ class JobQueue:
 
     def retry_failed(self) -> int:
         with self._cv:
-            failed = [j for j in self._jobs.values() if j.state == 'failed']
+            active = {(j.url, j.quality) for j in self._jobs.values() if j.state in ('queued', 'running')}
+            failed = []
+            for job in [j for j in self._jobs.values() if j.state == 'failed']:
+                if (job.url, job.quality) in active:        # another copy is already going
+                    continue
+                active.add((job.url, job.quality))
+                failed.append(job)
             for job in failed:
                 job.state, job.progress, job.summary, job.cancelled = 'queued', '', '', False
                 job._tail.clear()
@@ -163,6 +169,9 @@ class JobQueue:
                 if job.state == 'cancelling':
                     job.state = 'cancelled'
                 if job.state in ('running', 'queued'):   # it was cut: again, abq skips what is there
+                    if any((j.url, j.quality) == (job.url, job.quality) and j.id in self._pending
+                           for j in self._jobs.values()):
+                        continue                         # a repeat saved by an earlier version
                     job.state = 'queued'
                     self._pending.append(job.id)
                 self._jobs[job.id] = job

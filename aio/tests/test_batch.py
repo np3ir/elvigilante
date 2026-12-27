@@ -188,3 +188,19 @@ def test_the_page_says_what_was_already_queued(tmp_path):
         assert post('/api/jobs', {'url': 'https://tidal.com/album/2', 'first': True}).json()['repeated'] == 1
         assert post('/api/jobs/nope/first').status_code == 409
         post('/api/jobs/cancel-all')
+
+
+def test_no_repeats_after_a_retry_or_an_old_list(tmp_path):
+    import json
+    link = 'https://tidal.com/album/{}'.format
+    rows = [{'id': i, 'url': link(u), 'quality': 'best', 'state': s}
+            for i, u, s in (('a', 1, 'running'), ('b', 2, 'queued'), ('c', 2, 'queued'), ('d', 1, 'failed'))]
+    (tmp_path / 'queue.json').write_text(json.dumps({'jobs': rows}), encoding='utf-8')
+    q = JobQueue(SLOW, tmp_path / 'm', tmp_path / 'logs', tmp_path / 'stage', tmp_path,
+                 recover=lambda *a, **k: None)
+    try:
+        assert sorted(j.id for j in q.list()) == ['a', 'b', 'd']
+        assert q.retry_failed() == 0             # link 1 is already going
+    finally:
+        q.cancel_all()
+        q.close()
