@@ -397,7 +397,9 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     @app.post('/api/accounts/qobuz/start')
     def qobuz_start(request: Request):
         try:
-            return {'url': app.state.accounts.qobuz_start(f'http://localhost:{request.url.port or 80}')}
+            page = (f'{request.url.scheme}://{request.url.netloc}' if os.environ.get('AIO_PASSWORD')
+                    else f'http://localhost:{request.url.port or 80}')
+            return {'url': app.state.accounts.qobuz_start(page)}
         except QobuzLoginError as e:
             raise HTTPException(502, str(e))
 

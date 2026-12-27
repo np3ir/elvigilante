@@ -8,9 +8,10 @@ services:
     image: ${AIO_IMAGE:-ghcr.io/np3ir/elvigilante-aio:latest}
     restart: unless-stopped
     init: true
-    # The page is only reachable from this computer.
+    # The page is only reachable from this computer. To open it to your network
+    # (a NAS), run red.sh: it sets AIO_BIND and the password that goes with it.
     ports:
-      - "127.0.0.1:${AIO_PORT:-8765}:8765"
+      - "${AIO_BIND:-127.0.0.1}:${AIO_PORT:-8765}:8765"
     volumes:
       - config:/data/config
       - "${MUSIC_DIR:?Set MUSIC_DIR in .env (Iniciar.bat does it for you)}:/music"
@@ -21,6 +22,8 @@ services:
     environment:
       AIO_VIDEO_DIR: "${VIDEO_DIR:-}"
       AIO_LYRICS_DIR: "${LYRICS_DIR:-}"
+      AIO_BIND: "${AIO_BIND:-}"
+      AIO_PASSWORD: "${AIO_PASSWORD:-}"
     cap_drop:
       - ALL
     security_opt:

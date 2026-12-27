@@ -110,6 +110,17 @@ Lo que ya tienes no se vuelve a bajar.
 
 > **Nunca uses `docker compose down -v`.** Esa orden borra tus cuentas y la sesión de Apple.
 
+### Usarlo en un NAS, desde tu red
+
+Normalmente la página solo abre en el equipo donde corre. En un NAS, ábrela a tu red **con contraseña**, desde la carpeta donde está `compose.yaml` (con `red.sh` al lado):
+
+```sh
+sh red.sh 192.168.1.50      # la IP del NAS; te pide la contraseña (8 o más)
+docker compose up -d
+```
+
+Luego entra en `http://192.168.1.50:8765` (el usuario puede ser cualquiera). Para cerrarla otra vez: `sh red.sh off`. La conexión no va cifrada: úsala solo en tu red de casa y no abras ese puerto en el router.
+
 ### Problemas frecuentes
 
 | Qué pasa | Qué hacer |
@@ -230,6 +241,17 @@ Songs you already have are not downloaded again.
 - **Open again**: Iniciar.bat / iniciar.sh again.
 
 > **Never run `docker compose down -v`.** It deletes your accounts and the Apple session.
+
+### Use it on a NAS, from your network
+
+By default the page only opens on the machine it runs on. On a NAS, open it to your network **with a password**, from the folder that holds `compose.yaml` (with `red.sh` next to it):
+
+```sh
+sh red.sh 192.168.1.50      # the NAS's IP; it asks for the password (8 or more)
+docker compose up -d
+```
+
+Then go to `http://192.168.1.50:8765` (any user name). To close it again: `sh red.sh off`. The connection is not encrypted: use it only on your home network and do not open that port on the router.
 
 ### Common problems
 
