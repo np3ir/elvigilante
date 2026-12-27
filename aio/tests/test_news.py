@@ -1,5 +1,6 @@
 """2.6.0: videos of playlists, a visible update notice and a useful progress line."""
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -131,6 +132,6 @@ def test_the_downloader_keeps_every_choice_the_page_saves():
     core = (Path(__file__).parents[2] / 'orpheus' / 'core.py').read_text(encoding='utf-8')
     for section, keys in (('artist_best_quality', ('default_quality', 'disabled_services', 'parallel_downloads', 'lyrics_folder')),
                           ('artist_downloading', ('download_videos',))):
-        defaults = core.split(f'"{section}": {{', 1)[1].split('}', 1)[0]
+        defaults = re.split(rf'"{section}":\s*\{{', core, maxsplit=1)[1].split('}', 1)[0]
         for key in keys:
             assert f'"{key}"' in defaults, key
