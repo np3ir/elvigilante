@@ -4,10 +4,18 @@
 <p>{{ t('watch_intro') }}</p>
 <form id="watch-add">
   <label for="watch-url">{{ t('watch_add_label') }}</label>
-  <input id="watch-url" type="url" required>
+  <textarea id="watch-url" rows="4" required></textarea>
+  <label class="file">{{ t('load_file') }} <input type="file" id="watch-file" accept=".txt,text/plain"></label>
   <button>{{ t('watch_add') }}</button>
 </form>
 <p class="msg" id="watch-msg" role="status"></p>
+<section id="found" hidden>
+  <h2>{{ t('watch_found') }}</h2>
+  <p class="msg" id="found-msg" role="status"></p>
+  <ul id="found-list"></ul>
+  <p><button type="button" id="found-add">{{ t('watch_found_add') }}</button>
+    <button type="button" id="found-close">{{ t('watch_found_close') }}</button></p>
+</section>
 <p><button type="button" id="watch-check">{{ t('watch_check') }}</button>
   <label><input type="checkbox" id="watch-daily"> {{ t('watch_daily') }}</label></p>
 <p><button type="button" data-kind="playlist" aria-pressed="true">{{ t('watch_playlists') }} <span></span></button>

@@ -79,4 +79,23 @@ def test_a_check_queues_only_what_is_new(tmp_path):
         assert checked()['items'][0]['found'] == 1
         assert [j['url'] for j in client.get('/api/jobs').json()['jobs']] == ['https://tidal.com/browse/track/2']
         assert client.get('/vigilados').status_code == 200
+        many = client.post('/api/watch', json={'url': LIST + '2\nabq https://tidal.com/artist/3 ; https://tidal.com/album/1'}, headers=HEAD)
+        assert many.json() == {'urls': [LIST + '2', 'https://tidal.com/artist/3'], 'bad': 1}
         assert client.post('/api/watch', json={'url': 'https://tidal.com/album/1'}, headers=HEAD).status_code == 400
+
+
+def test_the_artists_of_a_playlist_leave_out_those_already_watched(tmp_path):
+    check = tmp_path / 'check.py'
+    check.write_text('import json,sys\n'
+                     'asked = json.load(sys.stdin)\n'
+                     'if isinstance(asked, dict):\n'
+                     '    print(json.dumps({"artists": [\n'
+                     '        {"url": "https://tidal.com/artist/1", "name": "Old", "count": 3},\n'
+                     '        {"url": "https://tidal.com/artist/2", "name": "New", "count": 1}]}))\n')
+    watcher = watch.Watcher(watch.Store(tmp_path / 'watch.db'), [sys.executable, str(check)], None, lambda: 'best')
+    watcher.store.add('https://www.deezer.com/artist/9', 'OLD')       # same artist, other service
+    assert [a['name'] for a in watcher.artists_of(LIST)] == ['New']
+    assert watcher.store.page('artist')['totals']['artist'] == 1       # nothing was added by itself
+    with pytest.raises(ValueError):
+        watcher.artists_of('https://tidal.com/artist/1')
+    watcher.close()

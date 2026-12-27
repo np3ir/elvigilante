@@ -53,11 +53,18 @@ class Store:
         db = sqlite3.connect(self.path, timeout=30, isolation_level=None, uri=True)
         return closing(db)          # autocommit; one short connection per call, so any thread may use it
 
-    def add(self, url: str) -> str:
+    def add(self, url: str, name: str = '') -> str:
         url, kind = parse(url)
         with self._db() as db:
-            db.execute('INSERT OR IGNORE INTO watched(url, kind) VALUES(?, ?)', (url, kind))
+            db.execute('INSERT OR IGNORE INTO watched(url, kind, name) VALUES(?, ?, ?)', (url, kind, name[:200]))
         return url
+
+    def not_watched(self, artists: list[dict]) -> list[dict]:
+        """Leaves out those already watched, by link or by name (the same artist on another service)."""
+        with self._db() as db:
+            rows = db.execute("SELECT url, name FROM watched WHERE kind='artist'").fetchall()
+        urls, names = {r[0] for r in rows}, {(r[1] or '').casefold() for r in rows}
+        return [a for a in artists if a['url'] not in urls and a['name'].casefold() not in names]
 
     def remove(self, url: str):
         with self._db() as db:
@@ -171,6 +178,21 @@ class Watcher:
             self.running, self.done_now, self.total = True, 0, len(due)
         threading.Thread(target=self._run, args=(due,), daemon=True).start()
         return True
+
+    def artists_of(self, url: str) -> list[dict]:
+        url, kind = parse(url)
+        if kind != 'playlist':
+            raise ValueError('not a playlist link')
+        try:
+            out = subprocess.run(self.check_cmd, input=json.dumps({'artists': url}), capture_output=True,
+                                 text=True, encoding='utf-8', errors='replace', timeout=600,
+                                 env=self.env() if self.env else None).stdout
+            result = json.loads(next(line for line in reversed(out.splitlines()) if line.startswith('{')))
+        except (OSError, subprocess.TimeoutExpired, StopIteration) as e:
+            raise RuntimeError(str(e) or 'no answer') from e
+        if 'artists' not in result:
+            raise RuntimeError(result.get('error') or 'no answer')
+        return self.store.not_watched(result['artists'])
 
     def close(self):
         self._closed.set()

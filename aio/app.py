@@ -52,6 +52,7 @@ class ZoneIn(BaseModel):
 
 class WatchIn(BaseModel):
     url: str = ''
+    name: str = ''
     paused: bool = False
     on: bool = False
 
@@ -198,12 +199,25 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
 
     @app.post('/api/watch')
     def watch_add(body: WatchIn):
+        urls, bad = [], 0
+        for link in extract_links(body.url):        # one link, or a whole pasted list
+            try:
+                urls.append(app.state.watcher.store.add(link, body.name))
+            except ValueError:
+                bad += 1
+        if not urls:
+            raise HTTPException(400, 'not a playlist or artist link')
+        app.state.watcher.start(urls)               # the first look only takes note of what is there
+        return {'urls': urls, 'bad': bad}
+
+    @app.post('/api/watch/artists')
+    def watch_artists(body: WatchIn):
         try:
-            url = app.state.watcher.store.add(body.url)
+            return {'artists': app.state.watcher.artists_of(body.url)}
         except ValueError as e:
             raise HTTPException(400, str(e))
-        app.state.watcher.start([url])          # the first look only takes note of what is there
-        return {'url': url}
+        except RuntimeError as e:
+            raise HTTPException(502, str(e)[:300])
 
     @app.post('/api/watch/remove')
     def watch_remove(body: WatchIn):

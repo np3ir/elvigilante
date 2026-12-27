@@ -276,12 +276,61 @@ if (page === 'vigilados') {
     pause.addEventListener('click', () => post('/api/watch/pause', { url: item.url, paused: !item.paused }));
     drop.addEventListener('click', () => confirm(`${T.watch_remove}: ${item.name || item.url}?`) && post('/api/watch/remove', { url: item.url }));
     li.append(pause, ' ', drop);
+    if (kind === 'playlist') {
+      const who = el('button', '', T.watch_who);
+      who.type = 'button';
+      who.addEventListener('click', () => showArtists(item.url));
+      li.append(' ', who);
+    }
     return li;
   }
+  let asked = '';
+  async function showArtists(url) {      // nothing is added until the owner ticks it
+    asked = url;
+    const note = $('#found-msg'), list = $('#found-list');
+    $('#found').hidden = false;
+    $('#found-add').hidden = true;
+    list.replaceChildren();
+    say(note, T.watch_found_wait);
+    $('#found').scrollIntoView();
+    const r = await api('POST', '/api/watch/artists', { url });
+    if (asked !== url) return;           // another playlist was asked for meanwhile
+    if (!r.ok) return say(note, r.data.detail || T.watch_bad, 'bad');
+    say(note, r.data.artists.length ? '' : T.watch_found_none);
+    $('#found-add').hidden = !r.data.artists.length;
+    list.replaceChildren(...r.data.artists.map(a => {
+      const li = el('li'), label = el('label'), box = el('input');
+      box.type = 'checkbox';
+      box.value = a.url;
+      box.dataset.name = a.name;
+      label.append(box, ` ${a.name} (${a.count})`);
+      li.append(label);
+      return li;
+    }));
+  }
+  $('#found-add').addEventListener('click', async ev => {
+    ev.target.disabled = true;
+    for (const box of [...document.querySelectorAll('#found-list input:checked')]) {
+      const r = await api('POST', '/api/watch', { url: box.value, name: box.dataset.name });
+      if (r.ok) box.closest('li').remove();
+    }
+    ev.target.disabled = false;
+    draw();
+  });
+  $('#found-close').addEventListener('click', () => { asked = ''; $('#found').hidden = true; });
   $('#watch-add').addEventListener('submit', async ev => {
     ev.preventDefault();
     const r = await post('/api/watch', { url: $('#watch-url').value.trim() });
-    if (r.ok) { $('#watch-url').value = ''; say(msg, ''); } else say(msg, T.watch_bad, 'bad');
+    if (!r.ok) return say(msg, T.watch_bad, 'bad');
+    $('#watch-url').value = '';
+    const { urls, bad } = r.data;
+    say(msg, urls.length > 1 || bad ? `${T.watch_added}: ${urls.length}` + (bad ? ` · ${T.watch_skipped}: ${bad}` : '') : '');
+    if (urls.length === 1 && urls[0].includes('/playlist/')) showArtists(urls[0]);
+  });
+  $('#watch-file').addEventListener('change', async ev => {
+    const file = ev.target.files[0];
+    if (file) $('#watch-url').value = await file.text();
+    ev.target.value = '';
   });
   $('#watch-check').addEventListener('click', () => post('/api/watch/check'));
   $('#watch-daily').addEventListener('change', ev => post('/api/watch/daily', { on: ev.target.checked }));
