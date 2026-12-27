@@ -140,3 +140,20 @@ def test_the_folder_another_run_is_creating_survives(tmp_path):
     os.utime(old, (time.time() - 600,) * 2)
     recover_leftovers(str(tmp_path / 'stage'), str(tmp_path / 'music'), str(tmp_path), log=lambda *a: None)
     assert (tmp_path / 'stage' / 'new').is_dir() and not old.exists()
+
+
+def test_one_broken_download_does_not_stop_the_queue(tmp_path):
+    asked = []
+
+    def services():
+        asked.append(1)
+        if len(asked) == 1:
+            raise TypeError('bad settings')
+
+    q = JobQueue(OK, tmp_path / 'm', tmp_path / 'logs', tmp_path / 'stage', tmp_path,
+                 recover=lambda *a, **k: None, services=services)
+    try:
+        q.submit_many(['https://tidal.com/album/1', 'https://tidal.com/album/2'], 'best')
+        wait(lambda: states(q) == ['failed', 'done'])
+    finally:
+        q.close()

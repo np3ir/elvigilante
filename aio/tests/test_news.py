@@ -97,3 +97,29 @@ def test_how_many_at_once_is_saved_in_settings(tmp_path):
         assert json.loads(path.read_text(encoding='utf-8'))['global']['artist_best_quality']['parallel_downloads'] == 2
         assert client.post('/api/settings', json={'quality': 'best', 'parallel': 9}, headers=head).status_code == 422
         assert '<option value="2" selected>' in client.get('/ajustes?lang=es', headers=head).text
+
+
+def test_a_playlist_without_videos_says_so(monkeypatch, capsys, tmp_path):
+    from types import SimpleNamespace
+    orpheus = SimpleNamespace(settings={'global': {'general': {'download_path': str(tmp_path)}}},
+                              load_module=lambda name: SimpleNamespace(session=SimpleNamespace(sessions={'TV': 1})))
+    monkeypatch.setattr(tidal_videos, 'listed', lambda client, kind, ident: ('Mix', None, []))
+    monkeypatch.setitem(sys.modules, 'utils.utils', SimpleNamespace(sanitise_name=str))
+    assert tidal_videos.run(orpheus, [f'https://tidal.com/playlist/{LIST}']) == 0
+    assert '• videos: none in this link' in capsys.readouterr().out
+
+
+def test_after_a_failed_check_it_asks_again_soon(monkeypatch):
+    now, calls = [1000.0], []
+    monkeypatch.setattr(update.time, 'monotonic', lambda: now[0])
+
+    def fetch():
+        calls.append(1)
+        if len(calls) == 1:
+            raise OSError('offline')
+        return 'v2.7.0'
+
+    check = update.Checker('2.6.0', fetch=fetch)
+    assert check.newer() == ''
+    now[0] += update.RETRY + 1
+    assert check.newer() == '2.7.0'

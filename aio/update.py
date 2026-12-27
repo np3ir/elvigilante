@@ -7,6 +7,7 @@ import urllib.request
 
 LATEST = 'https://api.github.com/repos/np3ir/elvigilante/releases/latest'
 EVERY = 6 * 3600
+RETRY = 600                 # after a failed check
 
 
 def _fetch() -> str:
@@ -35,7 +36,7 @@ class Checker:
                 self._at = time.monotonic()
                 try:
                     self._latest = self.fetch()
-                except Exception:          # offline, rate limit: try again later
-                    pass
+                except Exception:          # offline, rate limit: try again sooner
+                    self._at -= EVERY - RETRY
             theirs = _number(self._latest)
         return self._latest.lstrip('v') if theirs and theirs > mine else ''

@@ -113,7 +113,7 @@ class JobQueue:
                 job._tail.clear()
                 self._pending.append(job.id)
             self._save()
-            self._cv.notify()
+            self._cv.notify_all()
         return len(failed)
 
     # -- on disk: a long list must survive a restart --------------------------
@@ -228,9 +228,12 @@ class JobQueue:
                 job.state = 'running'
             try:
                 self._run(job)
+            except Exception as e:             # one bad job must not leave the queue without a worker
+                job.state, job.summary = 'failed', f'could not start abq: {e}'
+                with self._cv:
+                    self._save()
             finally:
                 with self._cv:
-                    self._procs.pop(job.id, None)
                     self._busy -= 1
                     self._cv.notify_all()
 
@@ -290,6 +293,10 @@ class JobQueue:
             with self._cv:
                 self._save()
             return
+        finally:
+            with self._cv:                 # a retry may already have its own process under this id
+                if self._procs.get(job.id) is proc:
+                    del self._procs[job.id]
         if self._closed:                 # the program is stopping: it stays in the list for next time
             return
         if job.cancelled and 'Done.' not in results:

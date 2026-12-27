@@ -28,7 +28,7 @@ class SettingsIn(BaseModel):
     quality: str = 'best'
     disabled_services: list[str] = []
     download_videos: bool = False
-    parallel: int = Field(1, ge=1, le=MAX_PARALLEL)
+    parallel: int | None = Field(None, ge=1, le=MAX_PARALLEL)     # None: leave as it is
 
 
 class VideosIn(BaseModel):
@@ -180,7 +180,8 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         def change(s):
             cfg = s.setdefault('global', {}).setdefault('artist_best_quality', {})
             cfg['default_quality'], cfg['disabled_services'] = body.quality, off
-            cfg['parallel_downloads'] = body.parallel
+            if body.parallel is not None:
+                cfg['parallel_downloads'] = body.parallel
             s['global'].setdefault('artist_downloading', {})['download_videos'] = body.download_videos
         settingsfile.update(settings_path, change)
         return {'ok': True}

@@ -273,8 +273,9 @@ def _save(client, video_id, stem, ffmpeg):
             stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
         source, target = (whole, stem + '.mp4') if wrapped else (pieces, stem + '.ts')
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.move(source, target + '.part')
-        os.replace(target + '.part', target)
+        part = f'{target}.{os.getpid()}.part'      # several downloads may run at once
+        shutil.move(source, part)
+        os.replace(part, target)
 
 
 def _said(error):

@@ -646,7 +646,11 @@ def recover_leftovers(staging_dir, final_root, config_dir, log=print, open_index
             continue
         files = list(_iter_files(run))
         if not files:
-            if not owner and time.time() - os.path.getmtime(run) < 60:
+            try:
+                fresh = not owner and time.time() - os.path.getmtime(run) < 60
+            except OSError:
+                continue        # another run has just cleared it away
+            if fresh:
                 continue        # another run is just creating it and has not signed it yet
             shutil.rmtree(run, ignore_errors=True)
             Stage._drop_run_index(run, config_dir)
