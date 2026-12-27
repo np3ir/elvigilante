@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('watch_title') }}</h1>
+<p>{{ t('watch_intro') }}</p>
+<form id="watch-add">
+  <label for="watch-url">{{ t('watch_add_label') }}</label>
+  <input id="watch-url" type="url" required>
+  <button>{{ t('watch_add') }}</button>
+</form>
+<p class="msg" id="watch-msg" role="status"></p>
+<p><button type="button" id="watch-check">{{ t('watch_check') }}</button>
+  <label><input type="checkbox" id="watch-daily"> {{ t('watch_daily') }}</label></p>
+<p><button type="button" data-kind="playlist" aria-pressed="true">{{ t('watch_playlists') }} <span></span></button>
+  <button type="button" data-kind="artist" aria-pressed="false">{{ t('watch_artists') }} <span></span></button></p>
+<p id="watch-note" hidden>{{ t('watch_artist_note') }}</p>
+<label for="watch-search">{{ t('watch_search') }}</label>
+<input id="watch-search" type="search">
+<ul id="watch-list"></ul>
+<p><button type="button" id="watch-less">{{ t('watch_less') }}</button>
+  <button type="button" id="watch-more">{{ t('watch_more') }}</button></p>
+{% endblock %}

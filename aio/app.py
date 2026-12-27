@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from utils import tidal_videos
 
-from . import i18n, messages, naming, settingsfile, update
+from . import i18n, messages, naming, settingsfile, update, watch
 from .accounts import Accounts
 from .apple import ALL_SERVICES, Apple
 from .jobs import MAX_PARALLEL, QUALITIES, JobQueue, extract_links
@@ -50,6 +50,12 @@ class ZoneIn(BaseModel):
     name: str
 
 
+class WatchIn(BaseModel):
+    url: str = ''
+    paused: bool = False
+    on: bool = False
+
+
 class JobIn(BaseModel):
     url: str
     quality: str = 'best'
@@ -64,7 +70,7 @@ def _job_out(job, request):
 
 def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd: list[str] = ('orpheus',),
                videos_dir: Path | None = None,
-               lyrics_dir: Path | None = None, **queue_kwargs) -> FastAPI:
+               lyrics_dir: Path | None = None, check_cmd: list[str] | None = None, **queue_kwargs) -> FastAPI:
     data_dir, music_dir = Path(data_dir), Path(music_dir)
     config_dir = data_dir / 'config'
     videos_root = Path(videos_dir or music_dir)   # where the videos folder lives
@@ -78,7 +84,14 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         app.state.queue = JobQueue(abq_cmd, music_dir=music_dir, log_dir=config_dir / 'logs',
                                    stage_dir=config_dir / 'staging', config_dir=config_dir,
                                    **queue_kwargs)
+        here = Path(__file__).resolve().parents[1]
+        app.state.watcher = watch.Watcher(
+            watch.Store(config_dir / 'watch.db'), check_cmd or [sys.executable, '-u', str(here / 'watch_check.py')],
+            app.state.queue, lambda: abq_settings().get('default_quality', 'best'),
+            env=lambda: dict(os.environ, PYTHONIOENCODING='utf-8', **({'TZ': time_zone()} if time_zone() else {})),
+            log=config_dir / 'logs' / 'watch.log')
         yield
+        app.state.watcher.close()
         app.state.queue.close()
 
     app = FastAPI(title='elvigilante-aio', docs_url=None, redoc_url=None, openapi_url=None,
@@ -172,6 +185,46 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             ('folders', tidal_videos.FOLDERS, v_folders, naming.VIDEO_FOLDER_PIECES),
             ('names', tidal_videos.NAMES, v_names, tidal_videos.PIECES)], groups=[
             ('folders', naming.FOLDERS, folders, naming.FOLDER_PIECES), ('names', naming.NAMES, names, naming.NAME_PIECES)])
+
+    @app.get('/vigilados', response_class=HTMLResponse)
+    def watched_page(request: Request):
+        return render(request, 'vigilados')
+
+    @app.get('/api/watch')
+    def watched(kind: str = 'playlist', search: str = '', offset: int = 0):
+        w = app.state.watcher
+        return {**w.store.page(kind, search, offset), 'daily': w.store.get('daily') == '1',
+                'running': w.running, 'done': w.done_now, 'total': w.total, 'error': w.store.get('last_error')}
+
+    @app.post('/api/watch')
+    def watch_add(body: WatchIn):
+        try:
+            url = app.state.watcher.store.add(body.url)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        app.state.watcher.start([url])          # the first look only takes note of what is there
+        return {'url': url}
+
+    @app.post('/api/watch/remove')
+    def watch_remove(body: WatchIn):
+        app.state.watcher.store.remove(body.url)
+        return {'ok': True}
+
+    @app.post('/api/watch/pause')
+    def watch_pause(body: WatchIn):
+        app.state.watcher.store.pause(body.url, body.paused)
+        return {'ok': True}
+
+    @app.post('/api/watch/daily')
+    def watch_daily(body: WatchIn):
+        app.state.watcher.store.set('daily', '1' if body.on else '')
+        if body.on:
+            app.state.watcher.start()
+        return {'ok': True}
+
+    @app.post('/api/watch/check')
+    def watch_now():
+        return {'started': app.state.watcher.start()}
 
     @app.get('/api/settings')
     def get_settings():

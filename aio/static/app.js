@@ -241,3 +241,53 @@ if (page === 'ajustes') {
     say($('.msg', videos), r.ok ? T.settings_saved : T[r.data.detail] || T.format_unknown, r.ok ? 'good' : 'bad');
   });
 }
+
+if (page === 'vigilados') {
+  let kind = 'playlist', offset = 0, timer = 0;
+  const msg = $('#watch-msg');
+  const post = async (path, body) => { const r = await api('POST', path, body); await draw(); return r; };
+  async function draw() {
+    clearTimeout(timer);
+    const q = new URLSearchParams({ kind, offset, search: $('#watch-search').value });
+    const d = (await api('GET', '/api/watch?' + q)).data;
+    if (!d.items) return;
+    document.querySelectorAll('[data-kind]').forEach(b => {
+      b.setAttribute('aria-pressed', b.dataset.kind === kind);
+      $('span', b).textContent = d.totals[b.dataset.kind];
+    });
+    $('#watch-note').hidden = kind !== 'artist';
+    $('#watch-daily').checked = d.daily;
+    $('#watch-check').disabled = d.running;
+    if (d.running) say(msg, `${T.watch_running} ${d.done} / ${d.total}`);
+    else if (msg.textContent.startsWith(T.watch_running)) say(msg, d.error || '');
+    $('#watch-list').replaceChildren(...d.items.map(row));
+    if (!d.items.length) $('#watch-list').append(el('li', '', T.watch_empty));
+    $('#watch-less').hidden = offset === 0;
+    $('#watch-more').hidden = offset + d.items.length >= d.matching;
+    if (d.running) timer = setTimeout(draw, 3000);
+  }
+  function row(item) {
+    const li = el('li');
+    const state = item.checked ? `${T.watch_last} ${new Date(item.checked * 1000).toLocaleDateString()} · ${item.found} ${T.watch_new}` : T.watch_never;
+    li.append(el('strong', '', item.name || item.url), ' ',
+      el('small', '', state + (item.paused ? ' · ' + T.watch_paused : '') + (item.error ? ' · ' + item.error : '')), ' ');
+    const pause = el('button', '', item.paused ? T.watch_resume : T.watch_pause), drop = el('button', '', T.watch_remove);
+    pause.type = drop.type = 'button';
+    pause.addEventListener('click', () => post('/api/watch/pause', { url: item.url, paused: !item.paused }));
+    drop.addEventListener('click', () => confirm(`${T.watch_remove}: ${item.name || item.url}?`) && post('/api/watch/remove', { url: item.url }));
+    li.append(pause, ' ', drop);
+    return li;
+  }
+  $('#watch-add').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const r = await post('/api/watch', { url: $('#watch-url').value.trim() });
+    if (r.ok) { $('#watch-url').value = ''; say(msg, ''); } else say(msg, T.watch_bad, 'bad');
+  });
+  $('#watch-check').addEventListener('click', () => post('/api/watch/check'));
+  $('#watch-daily').addEventListener('change', ev => post('/api/watch/daily', { on: ev.target.checked }));
+  $('#watch-search').addEventListener('input', () => { offset = 0; draw(); });
+  document.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.kind; offset = 0; draw(); }));
+  $('#watch-more').addEventListener('click', () => { offset += 100; draw(); });
+  $('#watch-less').addEventListener('click', () => { offset = Math.max(0, offset - 100); draw(); });
+  draw();
+}

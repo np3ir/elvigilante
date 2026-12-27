@@ -1,0 +1,224 @@
+"""Watched playlists and artists: what has been seen, what is new, when to look again.
+
+The list lives in watch.db. Reading the services is watch_check.py's job (its own
+process, like abq); whatever it finds that was not there before goes to the queue.
+
+  python -m aio.watch import <tidmon.db>     bring over a tidmon watch list
+"""
+import json
+import re
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+from contextlib import closing
+from pathlib import Path
+from urllib.parse import urlsplit
+
+CHECK_EVERY = 20 * 3600       # "daily", with room for the computer being switched on a bit earlier
+ARTISTS_PER_RUN = 300         # thousands of artists in one go gets an account blocked
+PLAYLIST_LINKS = {'tidal': 'https://tidal.com/playlist/{}', 'spotify': 'https://open.spotify.com/playlist/{}',
+                  'deezer': 'https://www.deezer.com/playlist/{}',
+                  'applemusic': 'https://music.apple.com/us/playlist/list/{}'}
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS watched(url TEXT PRIMARY KEY, kind TEXT, name TEXT DEFAULT '',
+  paused INTEGER DEFAULT 0, checked REAL DEFAULT 0, found INTEGER DEFAULT 0, error TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS seen(url TEXT, item TEXT, PRIMARY KEY(url, item)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+"""
+
+
+def parse(url: str):
+    """(url without its extras, 'playlist' | 'artist'); ValueError for anything else."""
+    parts = urlsplit((url or '').strip())
+    host = parts.netloc.lower()
+    known = any(host == h or host.endswith('.' + h) for h in
+                ('tidal.com', 'qobuz.com', 'deezer.com', 'spotify.com', 'music.apple.com'))
+    kind = next((k for k in ('playlist', 'artist', 'interpreter') if re.search(rf'/{k}/[^/]', parts.path)), None)
+    if parts.scheme not in ('http', 'https') or not known or not kind:
+        raise ValueError('not a playlist or artist link')
+    return f'https://{host}{parts.path.rstrip("/")}', 'artist' if kind == 'interpreter' else kind
+
+
+class Store:
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self._db() as db:
+            db.executescript(SCHEMA)
+
+    def _db(self):
+        db = sqlite3.connect(self.path, timeout=30, isolation_level=None, uri=True)
+        return closing(db)          # autocommit; one short connection per call, so any thread may use it
+
+    def add(self, url: str) -> str:
+        url, kind = parse(url)
+        with self._db() as db:
+            db.execute('INSERT OR IGNORE INTO watched(url, kind) VALUES(?, ?)', (url, kind))
+        return url
+
+    def remove(self, url: str):
+        with self._db() as db:
+            db.execute('DELETE FROM watched WHERE url=?', (url,))
+            db.execute('DELETE FROM seen WHERE url=?', (url,))
+
+    def pause(self, url: str, paused: bool):
+        with self._db() as db:
+            db.execute('UPDATE watched SET paused=? WHERE url=?', (int(paused), url))
+
+    def page(self, kind: str, search: str = '', offset: int = 0, limit: int = 100) -> dict:
+        like = '%' + search.strip() + '%'
+        where = 'FROM watched WHERE kind=? AND (name LIKE ? OR url LIKE ?)'
+        with self._db() as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(f'SELECT url, name, paused, checked, found, error {where} '
+                              'ORDER BY name COLLATE NOCASE, url LIMIT ? OFFSET ?',
+                              (kind, like, like, limit, max(offset, 0))).fetchall()
+            matching = db.execute(f'SELECT COUNT(*) {where}', (kind, like, like)).fetchone()[0]
+            totals = dict(db.execute('SELECT kind, COUNT(*) FROM watched GROUP BY kind').fetchall())
+        return {'items': [dict(r) for r in rows], 'matching': matching,
+                'totals': {'playlist': totals.get('playlist', 0), 'artist': totals.get('artist', 0)}}
+
+    def due(self, now: float, urls=None) -> list[str]:
+        """Longest unchecked first: every playlist that is due, and a batch of artists."""
+        with self._db() as db:
+            if urls:
+                marks = ','.join('?' * len(urls))
+                return [r[0] for r in db.execute(f'SELECT url FROM watched WHERE url IN ({marks})', list(urls))]
+            query = 'SELECT url FROM watched WHERE kind=? AND paused=0 AND checked<? ORDER BY checked LIMIT ?'
+            return [r[0] for kind, limit in (('playlist', -1), ('artist', ARTISTS_PER_RUN))
+                    for r in db.execute(query, (kind, now - CHECK_EVERY, limit))]
+
+    def new_items(self, url: str, items: dict) -> dict:
+        """What was not there before. The very first look at a link only takes note."""
+        with self._db() as db:
+            seen = {r[0] for r in db.execute('SELECT item FROM seen WHERE url=?', (url,))}
+            checked = db.execute('SELECT checked FROM watched WHERE url=?', (url,)).fetchone()
+        if not seen and not (checked and checked[0]):
+            return {}
+        return {item: link for item, link in items.items() if item not in seen}
+
+    def done(self, url: str, name: str, items, found: int, now: float):
+        """Call once the new ones are safely in the queue."""
+        with self._db() as db:
+            db.execute('BEGIN')
+            db.executemany('INSERT OR IGNORE INTO seen VALUES(?, ?)', ((url, str(i)) for i in items))
+            db.execute("UPDATE watched SET name=COALESCE(NULLIF(?, ''), name), checked=?, found=?, error='' "
+                       'WHERE url=?', (name, now, found, url))
+            db.execute('COMMIT')
+
+    def failed(self, url: str, error: str, now: float):
+        with self._db() as db:
+            db.execute('UPDATE watched SET error=?, checked=CASE WHEN checked=0 THEN 0 ELSE ? END WHERE url=?',
+                       (error[:300], now, url))
+
+    def get(self, key: str, default=''):
+        with self._db() as db:
+            row = db.execute('SELECT value FROM meta WHERE key=?', (key,)).fetchone()
+        return row[0] if row else default
+
+    def set(self, key: str, value: str):
+        with self._db() as db:
+            db.execute('INSERT OR REPLACE INTO meta VALUES(?, ?)', (key, value))
+
+    def import_tidmon(self, path: Path) -> dict:
+        """Playlists and artists with everything tidmon had already seen. Artists come in
+        paused: the daily job never checked them, so years of albums would look new."""
+        source = Path(path).resolve().as_uri() + '?mode=ro'
+        with self._db() as db:
+            db.execute('ATTACH DATABASE ? AS t', (source,))
+            db.execute('BEGIN')
+            before = db.execute('SELECT COUNT(*) FROM watched').fetchone()[0]
+            lists = db.execute('SELECT uuid, name, service FROM t.monitored_playlists').fetchall()
+            for key, name, service in lists:
+                service = service or 'tidal'
+                if service not in PLAYLIST_LINKS:
+                    continue
+                url = PLAYLIST_LINKS[service].format(key.split(':', 1)[-1].split('/')[-1])   # Apple: "us/pl.x"
+                db.execute("INSERT OR IGNORE INTO watched(url, kind, name) VALUES(?, 'playlist', ?)", (url, name or ''))
+                db.execute('INSERT OR IGNORE INTO seen SELECT ?, item_id FROM t.playlist_items '
+                           'WHERE playlist_uuid=?', (url, key))
+            link = "'https://tidal.com/artist/' || artist_id"
+            db.execute(f"INSERT OR IGNORE INTO watched(url, kind, name, paused) "
+                       f"SELECT {link}, 'artist', artist_name, 1 FROM t.artists")
+            db.execute(f'INSERT OR IGNORE INTO seen SELECT {link}, album_id FROM t.artist_albums')
+            added = db.execute('SELECT COUNT(*) FROM watched').fetchone()[0] - before
+            db.execute('COMMIT')
+        return {'added': added}
+
+
+class Watcher:
+    """One check at a time, in the background; once a day when the owner switched it on."""
+
+    def __init__(self, store: Store, check_cmd, queue, quality, env=None, log: Path | None = None):
+        self.store, self.check_cmd, self.queue = store, list(check_cmd), queue
+        self.quality, self.env, self.log = quality, env, log
+        self.running, self.done_now, self.total = False, 0, 0
+        self._lock = threading.Lock()
+        self._closed = threading.Event()
+        self._proc = None
+        threading.Thread(target=self._daily, daemon=True).start()
+
+    def start(self, urls=None) -> bool:
+        with self._lock:
+            if self.running:
+                return False
+            due = self.store.due(time.time(), urls)
+            if not due:
+                return False
+            self.running, self.done_now, self.total = True, 0, len(due)
+        threading.Thread(target=self._run, args=(due,), daemon=True).start()
+        return True
+
+    def close(self):
+        self._closed.set()
+        if self._proc and self._proc.poll() is None:
+            self._proc.kill()
+
+    def _daily(self):
+        while not self._closed.wait(600):
+            if self.store.get('daily') == '1':
+                self.start()
+
+    def _run(self, due):
+        try:
+            with open(self.log or (self.store.path.parent / 'watch.log'), 'w', encoding='utf-8') as log:
+                self._proc = subprocess.Popen(self.check_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                              stderr=log, text=True, encoding='utf-8', errors='replace',
+                                              env=self.env() if self.env else None)
+                self._proc.stdin.write(json.dumps(due))
+                self._proc.stdin.close()
+                for line in self._proc.stdout:
+                    if line.startswith('{'):
+                        self._take(json.loads(line))
+                    else:
+                        log.write(line)
+                self._proc.wait()
+        except (OSError, ValueError, sqlite3.Error) as e:
+            self.store.set('last_error', str(e)[:300])
+        finally:
+            self.running = False
+
+    def _take(self, result: dict):
+        url, now = result.get('url'), time.time()
+        if self._closed.is_set() or not url:
+            return
+        self.done_now += 1
+        items = result.get('items')
+        if not items:                     # an empty answer must never make everything look new next time
+            self.store.failed(url, result.get('error') or 'empty', now)
+            return
+        new = self.store.new_items(url, items)
+        if new:
+            self.queue.submit_many(list(new.values()), self.quality())
+        self.store.done(url, result.get('name') or '', items, len(new), now)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 3 or sys.argv[1] != 'import':
+        sys.exit(__doc__)
+    import os
+    data = Path(os.environ.get('AIO_DATA_DIR', '/data'))
+    print(Store(data / 'config' / 'watch.db').import_tidmon(sys.argv[2]))

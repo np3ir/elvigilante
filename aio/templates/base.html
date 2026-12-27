@@ -11,6 +11,7 @@
   <div class="brand">{{ t('app_name') }} <span class="small">{{ version }}</span></div>
   <nav>
     <a href="/?lang={{ lang }}" {% if page == 'inicio' %}aria-current="page"{% endif %}>{{ t('nav_home') }}</a>
+    <a href="/vigilados?lang={{ lang }}" {% if page == 'vigilados' %}aria-current="page"{% endif %}>{{ t('nav_watch') }}</a>
     <a href="/cuentas?lang={{ lang }}" {% if page == 'cuentas' %}aria-current="page"{% endif %}>{{ t('nav_accounts') }}</a>
     <a href="/apple?lang={{ lang }}" {% if page == 'apple' %}aria-current="page"{% endif %}>{{ t('nav_apple') }}</a>
     <a href="/ajustes?lang={{ lang }}" {% if page == 'ajustes' %}aria-current="page"{% endif %}>{{ t('nav_settings') }}</a>

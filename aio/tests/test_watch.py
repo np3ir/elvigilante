@@ -1,0 +1,82 @@
+import json
+import sqlite3
+import sys
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from aio import watch
+from aio.app import create_app
+
+HEAD = {'Host': 'localhost', 'Origin': 'http://localhost'}
+LIST = 'https://tidal.com/playlist/abc'
+
+
+def test_only_playlists_and_artists_can_be_watched():
+    assert watch.parse(LIST + '/?u=1') == (LIST, 'playlist')
+    assert watch.parse('https://open.qobuz.com/interpreter/9')[1] == 'artist'
+    for bad in ('https://tidal.com/album/1', 'https://example.com/playlist/1', 'tidal.com/playlist/1'):
+        with pytest.raises(ValueError):
+            watch.parse(bad)
+
+
+def test_the_first_look_takes_note_and_later_ones_report_the_new(tmp_path):
+    store = watch.Store(tmp_path / 'watch.db')
+    store.add(LIST)
+    assert store.new_items(LIST, {'1': 'a'}) == {}
+    store.done(LIST, 'My list', {'1': 'a'}, 0, time.time())
+    assert store.new_items(LIST, {'1': 'a', '2': 'b'}) == {'2': 'b'}
+    assert store.due(time.time()) == []                        # checked a moment ago
+    assert store.due(time.time() + watch.CHECK_EVERY + 1) == [LIST]
+
+
+def test_tidmon_history_comes_along_and_artists_start_paused(tmp_path):
+    old = sqlite3.connect(tmp_path / 'tidmon.db')
+    old.executescript("""
+        CREATE TABLE monitored_playlists(uuid TEXT, name TEXT, service TEXT);
+        CREATE TABLE playlist_items(playlist_uuid TEXT, item_id TEXT, isrc TEXT);
+        CREATE TABLE artists(artist_id INTEGER, artist_name TEXT);
+        CREATE TABLE artist_albums(artist_id INTEGER, album_id INTEGER);
+        INSERT INTO monitored_playlists VALUES('abc', 'Tidal one', 'tidal'), ('spotify:XY', 'Spot', 'spotify'),
+            ('applemusic:us/pl.a', 'Apple', 'applemusic');
+        INSERT INTO playlist_items VALUES('abc', '1', ''), ('spotify:XY', 'q', '');
+        INSERT INTO artists VALUES(5, 'Someone');
+        INSERT INTO artist_albums VALUES(5, 70);""")
+    old.commit()
+    old.close()
+    store = watch.Store(tmp_path / 'watch.db')
+    assert store.import_tidmon(tmp_path / 'tidmon.db') == {'added': 4}
+    assert [i['url'] for i in store.page('playlist', 'Apple')['items']] == ['https://music.apple.com/us/playlist/list/pl.a']
+    assert store.new_items(LIST, {'1': 'a', '2': 'b'}) == {'2': 'b'}
+    assert store.new_items('https://open.spotify.com/playlist/XY', {'q': 'a'}) == {}
+    assert store.new_items('https://tidal.com/artist/5', {'70': 'a', '71': 'b'}) == {'71': 'b'}
+    assert store.page('artist')['items'][0]['paused'] == 1
+    assert 'https://tidal.com/artist/5' not in store.due(time.time())
+
+
+def test_a_check_queues_only_what_is_new(tmp_path):
+    items = tmp_path / 'items.json'
+    check = tmp_path / 'check.py'
+    check.write_text('import json,sys\n'
+                     f'items = json.load(open({str(items)!r}))\n'
+                     'for url in json.load(sys.stdin):\n'
+                     '    print(json.dumps({"url": url, "name": "L", "items": items}), flush=True)\n')
+    items.write_text(json.dumps({'1': 'https://tidal.com/browse/track/1'}))
+    app = create_app(data_dir=tmp_path / 'data', music_dir=tmp_path, abq_cmd=[sys.executable, '-c', 'pass'],
+                     check_cmd=[sys.executable, str(check)], recover=lambda *a, **k: None)
+    with TestClient(app, base_url='http://localhost') as client:
+        def checked():
+            for _ in range(200):
+                if not app.state.watcher.running:
+                    return client.get('/api/watch').json()
+                time.sleep(0.05)
+        assert client.post('/api/watch', json={'url': LIST}, headers=HEAD).status_code == 200
+        assert checked()['items'][0]['name'] == 'L'
+        assert client.get('/api/jobs').json()['jobs'] == []
+        items.write_text(json.dumps({'1': 'https://tidal.com/browse/track/1', '2': 'https://tidal.com/browse/track/2'}))
+        assert app.state.watcher.start([LIST])
+        assert checked()['items'][0]['found'] == 1
+        assert [j['url'] for j in client.get('/api/jobs').json()['jobs']] == ['https://tidal.com/browse/track/2']
+        assert client.get('/vigilados').status_code == 200
+        assert client.post('/api/watch', json={'url': 'https://tidal.com/album/1'}, headers=HEAD).status_code == 400
