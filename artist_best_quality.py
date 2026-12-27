@@ -3161,7 +3161,10 @@ def main():
         if other:
             videos_ready = False
             n = delivered_apart + other_formats.deliver(other, out_path, args.fmt, log, record=record)
-            shutil.rmtree(other, ignore_errors=True)
+            if args.fmt in other_formats.LOSSY:
+                other_formats.clean(other)
+            else:
+                shutil.rmtree(other, ignore_errors=True)
             name = other_formats.NAMES[args.fmt]
             log(f'✔ {name}: {n} song(s) in {other_formats.FOLDER}/{name}')
         if stage_box['stage'] is not None:

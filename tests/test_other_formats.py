@@ -71,7 +71,24 @@ def test_a_failed_conversion_is_said_and_nothing_half_done_stays(tmp_path):
 
     said = []
     assert of.deliver(work, out, 'mp3', said.append, convert=broken) == 0
-    assert 'not delivered' in said[0] and files(out) == []
+    assert 'not delivered' in said[0]
+    kept = '_Otros formatos/_Errores/MP3/Album/Song.flac'
+    assert files(out) == [kept, '_Otros formatos/_Errores/conversion_errors.log'] and files(work) == []
+    with open(os.path.join(out, of.FOLDER, of.FAILED, 'conversion_errors.log'), encoding='utf-8') as f:
+        line = f.read()
+    assert line.count('\n') == 1 and 'MP3' in line and 'Song.flac' in line and 'exit status 1' in line
+
+
+def test_a_flac_that_cannot_be_kept_apart_stays_where_it_is(tmp_path):
+    work = str(tmp_path / 'w')
+    put(work, 'Album/Song.flac')
+    out = put(str(tmp_path), 'music', b'a file, not a folder: nothing can be written in it')
+    said = []
+    assert of.deliver(work, out, 'mp3', said.append, convert=fake_convert) == 0
+    assert files(work) == ['Album/Song.flac'] and work in said[-1]
+    assert of.clean(work) is False and files(work) == ['Album/Song.flac']
+    os.remove(os.path.join(work, 'Album', 'Song.flac'))
+    assert of.clean(work) is True and not os.path.exists(work)
 
 
 def test_delivering_again_after_each_batch_only_handles_what_is_new(tmp_path):
@@ -95,10 +112,10 @@ TAGS = {'TITLE': 'Canción', 'ARTIST': ['Uno', 'AC/DC'], 'ALBUMARTIST': 'Uno', '
         'ITUNESADVISORY': '1', 'PRODUCER': 'Ana', 'LYRICS': 'la la'}
 
 
-def make_flac(path, rate=44100, bits=16, **more):
+def make_flac(path, rate=44100, bits=16, seconds=1, **more):
     from mutagen.flac import FLAC, Picture
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'sine=1000:r={rate}:d=1', '-ac', '2',
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'sine=1000:r={rate}:d={seconds}', '-ac', '2',
                     '-sample_fmt', 's16' if bits == 16 else 's32', path], check=True)
     audio = FLAC(path)
     audio.delete()
@@ -209,7 +226,29 @@ def test_the_original_is_untouched_and_a_broken_one_leaves_nothing(tmp_path):
     said = []
     assert of.deliver(str(tmp_path / 'bad'), str(tmp_path / 'music'), 'aac', said.append) == 0
     assert 'not delivered' in said[0]
-    assert files(str(tmp_path / 'music')) == [] and os.listdir(os.path.dirname(broken)) == ['Song.flac']
+    assert files(str(tmp_path / 'music')) == ['_Otros formatos/_Errores/AAC/Song.flac',
+                                              '_Otros formatos/_Errores/conversion_errors.log']
+    assert os.listdir(os.path.dirname(broken)) == []
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize('fmt', ['mp3', 'aac'])
+def test_a_song_that_comes_out_short_is_not_delivered(tmp_path, encoder, fmt):
+    whole = make_flac(str(tmp_path / 'a' / 'Song.flac'), seconds=8)
+    with open(whole, 'rb') as f:
+        data = f.read()
+    cut = put(str(tmp_path), 'w/Song.flac', data[:len(data) // 2])      # a download cut in half
+    with pytest.raises(of.ConversionError):
+        of.convert(cut, str(tmp_path / ('Song' + of.LOSSY[fmt][0])), fmt)
+    assert files(str(tmp_path / 'w')) == ['Song.flac'] and not list(tmp_path.glob('Song*'))
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize('fmt, field', [('mp3', 'TPE1'), ('aac', '\xa9ART')])
+def test_artists_with_commas_stay_as_they_are(tmp_path, fmt, field):
+    import mutagen
+    tags = mutagen.File(converted(tmp_path, fmt, ARTIST='Uno, Dos, Tyler, The Creator')).tags
+    assert list(tags[field]) == ['Uno, Dos, Tyler, The Creator']
 
 
 # ---- going on after a stop ----

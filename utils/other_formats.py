@@ -7,8 +7,10 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import time
 
 FOLDER = '_Otros formatos'
+FAILED = '_Errores'                    # inside FOLDER: the FLAC of what could not be converted
 LOSSY = {'mp3': ('.mp3', ['-c:a', 'libmp3lame', '-b:a', '320k', '-id3v2_version', '3']),
          'aac': ('.m4a', ['-c:a', 'aac', '-b:a', '256k'])}
 NAMES = {'mp3': 'MP3', 'aac': 'AAC', 'atmos': 'Atmos', 'any': 'Sin FLAC'}
@@ -20,6 +22,33 @@ SIDECARS = {'.lrc', '.jpg', '.png'}
 def env_for_orpheus() -> dict:
     """What lets one orpheus.py run take something else than stereo FLAC."""
     return {'ORPHEUS_FLAC_ONLY': '0'}
+
+
+class ConversionError(Exception):
+    pass
+
+
+def _run(*cmd) -> str:
+    done = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    if done.returncode:
+        said = done.stderr.strip().splitlines()
+        raise ConversionError(f'{os.path.basename(cmd[0])}, code {done.returncode}: {said[-1] if said else ""}')
+    return done.stdout
+
+
+def _seconds(path: str) -> float:
+    try:
+        return float(_run('ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path))
+    except ValueError:
+        return 0.0
+
+
+def _verify(source: str, made: str):
+    if not os.path.getsize(made):
+        raise ConversionError('the result is empty')
+    expected, got = _seconds(source), _seconds(made)
+    if abs(expected - got) > 1:                   # the encoders add a few hundredths
+        raise ConversionError(f'the result lasts {got:.1f} s and the FLAC {expected:.1f} s')
 
 
 def codec_of(path: str) -> str:
@@ -41,7 +70,8 @@ def _audio_filter(rate: int, bits: int, to_wav: bool) -> list:
 
 def convert(source: str, target: str, fmt: str):
     """Tags and cover go along; the source is only read. Made in the work folder and then
-    copied beside the target under another name: never half a file in its place."""
+    copied beside the target under another name: never half a file in its place. What is
+    not whole (exit code, size, length) raises ConversionError and delivers nothing."""
     from mutagen.flac import FLAC
     flac = FLAC(source) if source.lower().endswith('.flac') else None
     ext = LOSSY[fmt][0]
@@ -54,14 +84,17 @@ def convert(source: str, target: str, fmt: str):
     resample = _audio_filter(flac.info.sample_rate, flac.info.bits_per_sample, bool(fdkaac)) if flac else []
     try:
         if fdkaac:
-            subprocess.run([*ffmpeg, '-map', '0:a', *resample, '-c:a', 'pcm_s16le', wav], check=True)
-            subprocess.run([fdkaac, '-S', '-p', '2', '-b', '256000', '-o', made, wav], check=True)
+            _run(*ffmpeg, '-map', '0:a', *resample, '-c:a', 'pcm_s16le', wav)
+            _run(fdkaac, '-S', '-p', '2', '-b', '256k', '-o', made, wav)
         else:
-            subprocess.run([*ffmpeg, '-map', '0:a', '-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic',
-                            '-map_metadata', '0', *resample, *LOSSY[fmt][1], made], check=True)
+            _run(*ffmpeg, '-map', '0:a', '-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic',
+                 '-map_metadata', '0', *resample, *LOSSY[fmt][1], made)
         if flac:
             (_tag_mp3 if fmt == 'mp3' else _tag_m4a)(made, flac)
+        _verify(source, made)
         shutil.copyfile(made, part)
+        if os.path.getsize(part) != os.path.getsize(made):
+            raise ConversionError('the copy to its folder is not whole')
         os.replace(part, target)
     finally:
         for path in (made, wav, part):
@@ -171,9 +204,34 @@ def _done(source: str, target: str, record):
     os.remove(source)                             # the downloaded copy, never one of the library
 
 
+def _keep(source: str, rel: str, out_path: str, fmt: str, error: Exception, log):
+    """The FLAC of a failed conversion goes to _Errores, with a line in conversion_errors.log.
+    If not even that can be written it stays in the work folder, which is then not deleted."""
+    failed = os.path.join(out_path, FOLDER, FAILED)
+    target = os.path.normpath(os.path.join(failed, NAMES[fmt], rel, os.path.basename(source)))
+    try:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.move(source, target)
+        with open(os.path.join(failed, 'conversion_errors.log'), 'a', encoding='utf-8') as f:
+            reason = ' '.join(str(error).split())
+            f.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")}\t{NAMES[fmt]}\t{target}\t{reason}\n')
+        log(f'   its FLAC is kept in {target}')
+    except OSError as e:
+        log(f'   its FLAC could not be put apart ({type(e).__name__}): look in {os.path.dirname(source)}')
+
+
+def clean(work: str) -> bool:
+    """Deletes the work folder, unless a FLAC that was not delivered is still in it."""
+    if any(n.lower().endswith('.flac') for _d, _s, names in os.walk(work) for n in names):
+        return False
+    shutil.rmtree(work, ignore_errors=True)
+    return True
+
+
 def deliver(work: str, out_path: str, fmt: str, log, convert=convert, codec=codec_of, record=None) -> int:
     """Takes what was downloaded in `work` to its place; returns how many songs got there.
-    Nothing already there is overwritten. A song that fails stays out, and is said.
+    Nothing already there is overwritten. A song that fails stays out, and is said; the
+    FLAC of a failed conversion is kept (see _keep).
     What was converted leaves `work`, so this can be called after every batch."""
     from mutagen import MutagenError
     dest_root = os.path.join(out_path, FOLDER, NAMES[fmt])
@@ -207,8 +265,10 @@ def deliver(work: str, out_path: str, fmt: str, log, convert=convert, codec=code
                     shutil.move(source, target)
                 delivered += 1
                 folders[folder] = os.path.dirname(target)
-            except (OSError, subprocess.SubprocessError, MutagenError) as e:
+            except (OSError, subprocess.SubprocessError, MutagenError, ConversionError) as e:
                 log(f'⚠️ {name}: not delivered ({type(e).__name__})')
+                if fmt in LOSSY and os.path.exists(source):
+                    _keep(source, rel, out_path, fmt, e, log)
     for folder, target_folder in folders.items():     # lyrics and covers of what arrived
         for name in os.listdir(folder):
             if os.path.splitext(name)[1].lower() in SIDECARS:
