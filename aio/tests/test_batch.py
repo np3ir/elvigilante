@@ -220,3 +220,18 @@ def test_finished_cards_can_be_taken_off_the_list(tmp_path):
     finally:
         q.cancel_all()
         q.close()
+
+
+def test_cancel_all_writes_the_list_once_however_long_it_is(tmp_path, monkeypatch):
+    q = queue(tmp_path, SLOW)
+    try:
+        q.submit_many([f'https://tidal.com/playlist/{n}' for n in range(3000)], 'best')
+        wait(lambda: states(q)[0] == 'running')
+        saves = []
+        monkeypatch.setattr(q, '_save', lambda real=q._save: (saves.append(1), real()))
+        started = time.monotonic()
+        q.cancel_all()
+        assert time.monotonic() - started < 5 and len(saves) < 10      # not one per link
+        wait(lambda: states(q) == ['cancelled'] * 3000)
+    finally:
+        q.close()

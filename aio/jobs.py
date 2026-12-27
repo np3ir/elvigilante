@@ -125,10 +125,13 @@ class JobQueue:
 
     def cancel_all(self):
         with self._cv:
-            for job_id in [*reversed(self._pending)]:
-                self.cancel(job_id)
+            for job_id in self._pending:        # all at once: one save, not one per link
+                job = self._jobs[job_id]
+                job.cancelled, job.state = True, 'cancelled'
+            self._pending.clear()
+            self._save()
             for job in list(self._jobs.values()):
-                self.cancel(job.id)
+                self.cancel(job.id)             # the running ones
 
     def remove(self, job_id: str) -> bool:
         """Takes a finished one off the list. No file is touched."""
@@ -182,15 +185,18 @@ class JobQueue:
         return sorted(self._jobs.values(), key=lambda j: place.get(j.id, 0))
 
     def _load(self):
+        waiting = set()
         try:
             for row in settingsfile.read(self.queue_file)['jobs']:
                 job = Job(row['id'], row['url'], row['quality'], row['state'], summary=row.get('summary', ''))
+                if not (isinstance(job.url, str) and isinstance(job.quality, str)):
+                    continue                             # a damaged row: the others still load
                 if job.state == 'cancelling':
                     job.state = 'cancelled'
                 if job.state in ('running', 'queued'):   # it was cut: again, abq skips what is there
-                    if any((j.url, j.quality) == (job.url, job.quality) and j.id in self._pending
-                           for j in self._jobs.values()):
+                    if (job.url, job.quality) in waiting:
                         continue                         # a repeat saved by an earlier version
+                    waiting.add((job.url, job.quality))
                     job.state = 'queued'
                     self._pending.append(job.id)
                 self._jobs[job.id] = job
