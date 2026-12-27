@@ -168,6 +168,7 @@ class Orpheus:
                 "default_quality": "best",
                 "prefer_order": ["qobuz", "tidal", "deezer"],
                 "disabled_services": [],
+                "parallel_downloads": 1,
                 "search_only_services": [],
                 "alternate_ties": False,
                 "lyrics_folder": "",

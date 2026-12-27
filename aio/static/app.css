@@ -27,6 +27,8 @@ button:disabled { opacity:.6; cursor:wait; }
 .badge.ok { color:var(--accent); border-color:var(--accent); } .badge.error { color:var(--bad); border-color:var(--bad); }
 .jobs { list-style:none; padding:0; }
 .jobs li { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.7rem .9rem; margin:.5rem 0; }
+.jobs li.running { border:2px solid var(--accent); border-left-width:10px; }
+.jobs .running .state { color:var(--accent); font-size:1.15rem; }
 .jobs .url { word-break:break-all; font-size:.9rem; }
 .jobs .state { font-weight:700; } .jobs .failed .state { color:var(--bad); } .jobs .done .state { color:var(--accent); }
 .jobs pre { white-space:pre-wrap; margin:.4rem 0 0; font-size:.85rem; color:var(--muted); }

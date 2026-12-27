@@ -56,7 +56,7 @@ if (page === 'inicio') {
   function count(all) {
     const n = state => all.filter(j => j.state === state).length;
     $('#batch').hidden = all.length < 2 && !n('failed');
-    $('#batch-count').textContent = [`${T.batch_done}: ${n('done')} / ${all.length}`,
+    $('#batch-count').textContent = [`${T.st_running}: ${n('running')}`, `${T.batch_done}: ${n('done')} / ${all.length}`,
       `${T.batch_waiting}: ${n('queued')}`, `${T.batch_failed}: ${n('failed')}`].join(' · ');
     $('#retry-failed').hidden = !n('failed');
     $('#cancel-all').hidden = !(n('queued') + n('running'));
@@ -70,7 +70,9 @@ if (page === 'inicio') {
     const focused = document.activeElement?.dataset.id;   // the list is drawn again every 2 s
     list.replaceChildren(...(jobs.length ? jobs.map(j => {
       const li = el('li', j.state);
-      li.append(el('div', 'state', T['st_' + j.state]), el('div', 'url', j.url));
+      const at = jobs.filter(x => x.state === 'running');      // "Downloading 1 of 2"
+      const which = j.state === 'running' && at.length > 1 ? ` ${at.indexOf(j) + 1} / ${at.length}` : '';
+      li.append(el('div', 'state', T['st_' + j.state] + which), el('div', 'url', j.url));
       const text = j.state === 'running' ? j.progress : j.summary;
       if (text) li.append(el('pre', '', text));
       if (j.state === 'cancelled') li.append(el('div', 'small', T.cancelled_note));
