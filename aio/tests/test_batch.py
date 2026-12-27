@@ -1,4 +1,5 @@
 """Many links at once: the text of a list, a queue that survives a restart."""
+import json
 import os
 import sys
 import time
@@ -201,6 +202,21 @@ def test_no_repeats_after_a_retry_or_an_old_list(tmp_path):
     try:
         assert sorted(j.id for j in q.list()) == ['a', 'b', 'd']
         assert q.retry_failed() == 0             # link 1 is already going
+    finally:
+        q.cancel_all()
+        q.close()
+
+
+def test_finished_cards_can_be_taken_off_the_list(tmp_path):
+    q = queue(tmp_path, [sys.executable, '-c',
+                         'import sys,time; u=sys.argv[1]; u.endswith("/0") and print("Done.") or u.endswith("/1") and sys.exit(1) or u.endswith("/2") and time.sleep(30)'])
+    try:
+        ids = q.submit_many([f'https://tidal.com/album/{n}' for n in range(4)], 'best')
+        wait(lambda: states(q) == ['done', 'failed', 'running', 'queued'])
+        assert not q.remove(ids[2]) and not q.remove(ids[3])      # still to be downloaded
+        assert q.clear_done() == 1 and states(q) == ['failed', 'running', 'queued']
+        assert q.remove(ids[1]) and states(q) == ['running', 'queued']
+        assert [r['id'] for r in json.loads(q.queue_file.read_text(encoding='utf-8'))['jobs']] == ids[2:]
     finally:
         q.cancel_all()
         q.close()
