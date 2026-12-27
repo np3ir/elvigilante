@@ -45,6 +45,7 @@ class NamingIn(BaseModel):
 class JobIn(BaseModel):
     url: str
     quality: str = 'best'
+    first: bool = False             # ahead of everything that is waiting
 
 
 def _job_out(job, request):
@@ -228,8 +229,9 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             links = extract_links(body.url)          # one link, or a whole list
             if not links:
                 raise ValueError('not an http(s) link')
-            ids = app.state.queue.submit_many(links, body.quality)
-            return {'id': ids[0], 'ids': ids}
+            before = {j.id for j in app.state.queue.list()}
+            ids = app.state.queue.submit_many(links, body.quality, first=body.first)
+            return {'id': ids[0], 'ids': ids, 'repeated': sum(i in before for i in ids)}
         except ValueError as e:
             raise HTTPException(400, str(e))
 
@@ -253,6 +255,12 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         if j is None:
             raise HTTPException(404, 'no such job')
         return _job_out(j, request)
+
+    @app.post('/api/jobs/{job_id}/first')
+    def move_first(job_id: str):
+        if not app.state.queue.first(job_id):
+            raise HTTPException(409, 'not waiting')
+        return {'ok': True}
 
     @app.post('/api/jobs/{job_id}/cancel')
     def cancel(job_id: str):

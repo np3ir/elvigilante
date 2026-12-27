@@ -16,6 +16,7 @@
     <option value="lossless" {% if quality == 'lossless' %}selected{% endif %}>{{ t('q_lossless') }}</option>
     <option value="video">{{ t('q_video') }}</option>
   </select>
+  <label class="check"><input type="checkbox" name="first"> {{ t('add_first') }}</label>
   <button type="submit">{{ t('download_button') }}</button>
   <p class="msg" id="job-msg" role="status"></p>
 </form>
@@ -26,6 +27,8 @@
   <p id="batch-count" role="status"></p>
   <button type="button" id="retry-failed" class="secondary">{{ t('retry_failed') }}</button>
   <button type="button" id="cancel-all" class="secondary">{{ t('cancel_all') }}</button>
+  <button type="button" id="show-all" class="secondary" aria-pressed="false">{{ t('show_all') }}</button>
+  <input type="search" id="search" placeholder="{{ t('search_queue') }}" aria-label="{{ t('search_queue') }}">
 </div>
 <ul id="jobs" class="jobs"><li class="empty">{{ t('queue_empty') }}</li></ul>
 {% endblock %}

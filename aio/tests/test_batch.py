@@ -93,7 +93,7 @@ def test_a_retried_job_keeps_its_place_at_the_end_after_a_restart(tmp_path):
     q.submit_many(URLS, 'best')
     wait(lambda: states(q)[:2] == ['failed', 'running'])
     assert q.retry_failed() == 1
-    assert states(q)[0] == 'queued'
+    assert states(q)[-1] == 'queued'            # listed in the order they will run
     q.close()
     q = queue(tmp_path, SLOW)
     try:
@@ -156,4 +156,51 @@ def test_one_broken_download_does_not_stop_the_queue(tmp_path):
         q.submit_many(['https://tidal.com/album/1', 'https://tidal.com/album/2'], 'best')
         wait(lambda: states(q) == ['failed', 'done'])
     finally:
+        q.close()
+
+
+def test_the_queue_can_be_reordered_and_has_no_repeats(tmp_path):
+    q = JobQueue(SLOW, tmp_path / 'm', tmp_path / 'logs', tmp_path / 'stage', tmp_path,
+                 recover=lambda *a, **k: None)
+    link = 'https://tidal.com/album/{}'.format
+    try:
+        ids = q.submit_many([link(n) for n in range(4)], 'best')
+        wait(lambda: states(q)[0] == 'running')
+        order = lambda: [j.url[-1] for j in q.list()]
+        assert q.first(ids[3]) and order() == ['0', '3', '1', '2']
+        assert not q.first(ids[0])                                   # running: nothing to move
+        assert q.submit_many([link(1)], 'best') == [ids[1]] and order() == ['0', '3', '1', '2']
+        q.submit_many([link(2), link(9), link(9)], 'best', first=True)   # a repeat moves up, once
+        assert order() == ['0', '2', '9', '3', '1']
+    finally:
+        q.cancel_all()
+        q.close()
+
+
+def test_the_page_says_what_was_already_queued(tmp_path):
+    from fastapi.testclient import TestClient
+    from aio.app import create_app
+    head = {'Host': 'localhost', 'Origin': 'http://localhost'}
+    with TestClient(create_app(data_dir=tmp_path / 'data', music_dir=tmp_path, abq_cmd=SLOW)) as client:
+        post = lambda path, body=None: client.post(path, json=body, headers=head)
+        first = post('/api/jobs', {'url': 'https://tidal.com/album/1 https://tidal.com/album/2'}).json()
+        assert first['repeated'] == 0
+        assert post('/api/jobs', {'url': 'https://tidal.com/album/2', 'first': True}).json()['repeated'] == 1
+        assert post('/api/jobs/nope/first').status_code == 409
+        post('/api/jobs/cancel-all')
+
+
+def test_no_repeats_after_a_retry_or_an_old_list(tmp_path):
+    import json
+    link = 'https://tidal.com/album/{}'.format
+    rows = [{'id': i, 'url': link(u), 'quality': 'best', 'state': s}
+            for i, u, s in (('a', 1, 'running'), ('b', 2, 'queued'), ('c', 2, 'queued'), ('d', 1, 'failed'))]
+    (tmp_path / 'queue.json').write_text(json.dumps({'jobs': rows}), encoding='utf-8')
+    q = JobQueue(SLOW, tmp_path / 'm', tmp_path / 'logs', tmp_path / 'stage', tmp_path,
+                 recover=lambda *a, **k: None)
+    try:
+        assert sorted(j.id for j in q.list()) == ['a', 'b', 'd']
+        assert q.retry_failed() == 0             # link 1 is already going
+    finally:
+        q.cancel_all()
         q.close()

@@ -33,8 +33,13 @@ if (page === 'inicio') {
   const form = $('#job-form'), msg = $('#job-msg');
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
-    const r = await api('POST', '/api/jobs', { url: form.url.value.trim(), quality: form.quality.value });
-    if (r.ok) { form.url.value = ''; say(msg, ''); refreshJobs(); } else say(msg, T.bad_link, 'bad');
+    const r = await api('POST', '/api/jobs',
+      { url: form.url.value.trim(), quality: form.quality.value, first: form.elements.first.checked });
+    if (r.ok) {
+      form.url.value = '';
+      say(msg, r.data.repeated ? `${T.already_queued}: ${r.data.repeated}` : '');
+      refreshJobs();
+    } else say(msg, T.bad_link, 'bad');
   });
   $('#list-file').addEventListener('change', async ev => {
     const file = ev.target.files[0];
@@ -46,12 +51,23 @@ if (page === 'inicio') {
     if (!confirm(T.cancel_all_ask)) return;
     await api('POST', '/api/jobs/cancel-all'); refreshJobs();
   });
-  // A list of hundreds is not drawn whole: what runs, what comes next, what failed and the last finished.
+  let whole = false;
+  $('#show-all').addEventListener('click', ev => {
+    whole = !whole;
+    ev.target.textContent = whole ? T.show_less : T.show_all;
+    ev.target.setAttribute('aria-pressed', whole);
+    refreshJobs();
+  });
+  $('#search').addEventListener('input', () => refreshJobs());
+  // A list of hundreds is not drawn whole unless asked: what runs, what comes next, what failed, the last finished.
   function shown(all) {
-    if (all.length <= 25) return all.slice().reverse();
-    const of = (...states) => all.filter(j => states.includes(j.state));
-    return [...of('running', 'cancelling'), ...of('queued').slice(0, 5), ...of('failed').slice(-50),
-            ...of('done', 'cancelled').slice(-10).reverse()];
+    const wanted = $('#search').value.trim().toLowerCase();
+    const words = wanted.split(/\s+/);           // "apple music" finds music.apple.com
+    const found = wanted ? all.filter(j => words.every(w => j.url.toLowerCase().includes(w))) : all;
+    const of = (...states) => found.filter(j => states.includes(j.state));
+    const every = whole || wanted;
+    return [...of('running', 'cancelling'), ...of('queued').slice(0, every ? undefined : 5),
+            ...of('failed').slice(every ? 0 : -50), ...of('done', 'cancelled').slice(every ? 0 : -10).reverse()];
   }
   function count(all) {
     const n = state => all.filter(j => j.state === state).length;
@@ -71,7 +87,7 @@ if (page === 'inicio') {
     const list = $('#jobs');
     count(data.jobs || []);
     const jobs = shown(data.jobs || []);
-    const focused = document.activeElement?.dataset.id;   // the list is drawn again every 2 s
+    const focused = document.activeElement?.dataset.key;   // the list is drawn again every 2 s
     list.replaceChildren(...(jobs.length ? jobs.map(j => {
       const li = el('li', j.state);
       const at = jobs.filter(x => x.state === 'running');      // "Downloading 1 of 2"
@@ -82,14 +98,21 @@ if (page === 'inicio') {
       if (j.state === 'cancelled') li.append(el('div', 'small', T.cancelled_note));
       if (j.state === 'queued' || j.state === 'running') {
         const b = el('button', 'cancel', T.cancel_button);
-        b.dataset.id = j.id;
+        b.dataset.key = `cancel ${j.id}`;
         b.setAttribute('aria-label', `${T.cancel_button}: ${j.url}`);
         b.addEventListener('click', async () => { b.disabled = true; await api('POST', `/api/jobs/${j.id}/cancel`); refreshJobs(); });
         li.append(b);
       }
+      if (j.state === 'queued') {
+        const up = el('button', 'secondary first', T.first_button);
+        up.dataset.key = `first ${j.id}`;
+        up.setAttribute('aria-label', `${T.first_button}: ${j.url}`);
+        up.addEventListener('click', async () => { up.disabled = true; await api('POST', `/api/jobs/${j.id}/first`); refreshJobs(); });
+        li.append(' ', up);
+      }
       return li;
     }) : [el('li', 'empty', T.queue_empty)]));
-    if (focused) [...list.querySelectorAll('.cancel')].find(b => b.dataset.id === focused)?.focus();
+    if (focused) [...list.querySelectorAll('button')].find(b => b.dataset.key === focused)?.focus();
   }
   refreshJobs(); setInterval(refreshJobs, 2000);
 }
