@@ -1,6 +1,7 @@
 """FastAPI app. Run: uvicorn --factory aio.app:app_from_env"""
 import json
 import os
+import re
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -42,6 +43,13 @@ class NamingIn(BaseModel):
     names: str = ''
 
 
+ZONE = re.compile(r'[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}')      # e.g. America/Argentina/Salta
+
+
+class ZoneIn(BaseModel):
+    name: str
+
+
 class JobIn(BaseModel):
     url: str
     quality: str = 'best'
@@ -65,6 +73,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     async def lifespan(app):
         queue_kwargs.setdefault('services', lambda: app.state.apple.services())
         queue_kwargs.setdefault('videos_cmd', list(orpheus_cmd))
+        queue_kwargs.setdefault('timezone', time_zone)
         queue_kwargs.setdefault('parallel', lambda: abq_settings().get('parallel_downloads', 1))
         app.state.queue = JobQueue(abq_cmd, music_dir=music_dir, log_dir=config_dir / 'logs',
                                    stage_dir=config_dir / 'staging', config_dir=config_dir,
@@ -218,6 +227,25 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     @app.get('/api/update')
     def newer_version():
         return {'version': checker.newer()}
+
+    zone_file = config_dir / 'timezone.txt'
+
+    def time_zone() -> str:
+        try:
+            return zone_file.read_text(encoding='utf-8').strip()
+        except OSError:
+            return ''
+
+    @app.post('/api/timezone')
+    def save_time_zone(body: ZoneIn):          # sent by the page: the container itself runs on UTC
+        if not ZONE.fullmatch(body.name):
+            raise HTTPException(400, 'unknown time zone')
+        if body.name != time_zone():
+            zone_file.parent.mkdir(parents=True, exist_ok=True)
+            part = zone_file.with_suffix('.tmp')          # never leave half a name behind
+            part.write_text(body.name, encoding='utf-8')
+            part.replace(zone_file)
+        return {'ok': True}
 
     @app.get('/health')
     def health():

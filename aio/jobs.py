@@ -55,7 +55,8 @@ def _default_recover(staging_dir, final_root, config_dir, **kw):
 
 class JobQueue:
     def __init__(self, abq_cmd, music_dir, log_dir, stage_dir, config_dir,
-                 recover=_default_recover, prepare_cmd=None, services=None, videos_cmd=('orpheus',), parallel=None):
+                 recover=_default_recover, prepare_cmd=None, services=None, videos_cmd=('orpheus',), parallel=None,
+                 timezone=None):
         self.abq_cmd, self.videos_cmd = list(abq_cmd), list(videos_cmd)
         self.music_dir, self.log_dir = Path(music_dir), Path(log_dir)
         self.stage_dir, self.config_dir = Path(stage_dir), Path(config_dir)
@@ -68,6 +69,7 @@ class JobQueue:
         self._procs = {}                  # job id -> running process
         self._busy = 0
         self.parallel = parallel          # callable -> how many at once
+        self.timezone = timezone          # callable -> the owner's, so files are dated as they see it
         self._ready = threading.Event()   # leftovers delivered and index prepared
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.queue_file = self.config_dir / 'queue.json'
@@ -325,6 +327,9 @@ class JobQueue:
         with self._cv:
             self._save()
         env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
+        zone = self.timezone() if self.timezone else ''
+        if zone:
+            env['TZ'] = zone
         proc = None
         try:
             with open(self.log_dir / f'{job.id}.log', 'w', encoding='utf-8') as log:

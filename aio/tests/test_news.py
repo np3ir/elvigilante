@@ -135,3 +135,26 @@ def test_the_downloader_keeps_every_choice_the_page_saves():
         defaults = re.split(rf'"{section}":\s*\{{', core, maxsplit=1)[1].split('}', 1)[0]
         for key in keys:
             assert f'"{key}"' in defaults, key
+
+
+def test_downloads_are_dated_in_the_owner_s_time_zone(tmp_path):
+    from fastapi.testclient import TestClient
+    from aio.app import create_app
+    head = {'Host': 'localhost', 'Origin': 'http://localhost'}
+    cmd = [sys.executable, '-c', 'import os; print("• tz " + os.environ.get("TZ", "none")); print("Done.")']
+    with TestClient(create_app(data_dir=tmp_path / 'data', music_dir=tmp_path, abq_cmd=cmd)) as client:
+        post = lambda path, body: client.post(path, json=body, headers=head)
+        assert post('/api/timezone', {'name': '../../etc'}).status_code == 400
+        assert post('/api/timezone', {'name': 'America/New_York'}).status_code == 200
+        job = post('/api/jobs', {'url': 'https://tidal.com/album/1'}).json()['id']
+        for _ in range(200):
+            out = client.get(f'/api/jobs/{job}', headers=head).json()
+            if out['state'] == 'done':
+                break
+            time.sleep(0.05)
+        assert 'America/New_York' in (tmp_path / 'data' / 'config' / 'logs' / f'{job}.log').read_text(encoding='utf-8')
+
+
+def test_the_comment_names_the_service_and_date_only():
+    code = (Path(__file__).parents[2] / 'orpheus' / 'tagging.py').read_text(encoding='utf-8')
+    assert """provenance_comment = f'{service_name} {today.strftime("%m/%d/%y")}'""" in code

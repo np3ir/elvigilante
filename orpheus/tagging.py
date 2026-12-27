@@ -362,10 +362,10 @@ def tag_file(file_path: str, image_path: str, track_info: TrackInfo, credits_lis
     if track_info.tags.description and (container == ContainerEnum.m4a or container == ContainerEnum.mp4):
         tagger['desc'] = [track_info.tags.description]
 
-    # add OrpheusDL provenance comment/source tags (PR #2) - real track comments
+    # add provenance comment/source tags (where from and when) - real track comments
     # below take precedence, so they are never overwritten
     if service_name:
-        provenance_comment = f'{service_name} OrpheusDL {today.strftime("%m/%d/%y")}'
+        provenance_comment = f'{service_name} {today.strftime("%m/%d/%y")}'
         if container == ContainerEnum.m4a or container == ContainerEnum.mp4:
             if not track_info.tags.comment:
                 tagger['\xa9cmt'] = [provenance_comment]
