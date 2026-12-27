@@ -61,8 +61,12 @@ if (page === 'inicio') {
     $('#retry-failed').hidden = !n('failed');
     $('#cancel-all').hidden = !(n('queued') + n('running'));
   }
+  let asked = 0, drawn = 0;
   async function refreshJobs() {
+    const mine = ++asked;
     const { data } = await api('GET', `/api/jobs?lang=${document.documentElement.lang}`);
+    if (mine < drawn) return;          // a later answer is already on screen
+    drawn = mine;
     $('#preparing').hidden = !data.preparing;
     const list = $('#jobs');
     count(data.jobs || []);
