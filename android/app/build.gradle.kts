@@ -19,7 +19,7 @@ android {
         applicationId = "com.elvigilante.orpheus"
         minSdk = 29
         targetSdk = 34  // API 35 limits background downloads to 6 hours a day
-        versionCode = 33
+        versionCode = 34
         versionName = "2.9.2"
         testInstrumentationRunner = "com.elvigilante.orpheus.DownloadsCheck"
         ndk {
