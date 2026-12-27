@@ -65,9 +65,12 @@ También sirvieron, como programas usados y de los que se aprendió:
 | ffmpeg-python | ver su proyecto |
 | [Chaquopy](https://github.com/chaquo/chaquopy) (Python dentro de Android) | MIT |
 | Jetpack Compose y AndroidX (la pantalla de Android) | Apache-2.0 |
-| [Symphonia](https://github.com/pdeljanov/Symphonia) (lee ALAC) | MPL-2.0 |
+| [Symphonia](https://github.com/pdeljanov/Symphonia) (lee ALAC, FLAC, AAC y MP3) | MPL-2.0 |
+| [LAME](https://lame.sourceforge.io) 3.100, con [mp3lame-sys](https://github.com/DoumanAsh/mp3lame-sys) (crea los MP3 en Android; [cómo se compila](android/native/build_lossy.sh)) | [LGPL](LICENSES/LAME-LGPL.txt) |
 | libFLAC, con libflac-sys (escribe FLAC) | BSD-3-Clause |
 | [FFmpeg](https://ffmpeg.org) (se instala aparte; la imagen de Docker lo incluye) | LGPL / GPL |
+| [fdkaac](https://github.com/nu774/fdkaac) (nu774), solo en la imagen de Docker: programa que crea los AAC | Zlib |
+| [libfdk-aac](https://github.com/mstorsjo/fdk-aac) (Fraunhofer IIS), la usa fdkaac; [código fuente](https://sources.debian.org/src/fdk-aac/) | [Fraunhofer FDK AAC](LICENSES/fdk-aac-Fraunhofer.txt): no concede licencias de patentes |
 | Python, Docker | sus propias licencias |
 
 El servicio opcional [MusicLink](https://musiclink.one) se usa, con tu propia clave, para traducir enlaces.
@@ -145,9 +148,12 @@ These also helped, as programs that were used and learned from:
 | ffmpeg-python | see its project |
 | [Chaquopy](https://github.com/chaquo/chaquopy) (Python inside Android) | MIT |
 | Jetpack Compose and AndroidX (the Android screen) | Apache-2.0 |
-| [Symphonia](https://github.com/pdeljanov/Symphonia) (reads ALAC) | MPL-2.0 |
+| [Symphonia](https://github.com/pdeljanov/Symphonia) (reads ALAC, FLAC, AAC and MP3) | MPL-2.0 |
+| [LAME](https://lame.sourceforge.io) 3.100, through [mp3lame-sys](https://github.com/DoumanAsh/mp3lame-sys) (makes the MP3 files on Android; [how it is built](android/native/build_lossy.sh)) | [LGPL](LICENSES/LAME-LGPL.txt) |
 | libFLAC, through libflac-sys (writes FLAC) | BSD-3-Clause |
 | [FFmpeg](https://ffmpeg.org) (installed separately; the Docker image includes it) | LGPL / GPL |
+| [fdkaac](https://github.com/nu774/fdkaac) (nu774), only in the Docker image: the program that makes the AAC files | Zlib |
+| [libfdk-aac](https://github.com/mstorsjo/fdk-aac) (Fraunhofer IIS), used by fdkaac; [source code](https://sources.debian.org/src/fdk-aac/) | [Fraunhofer FDK AAC](LICENSES/fdk-aac-Fraunhofer.txt): it grants no patent licenses |
 | Python, Docker | their own licenses |
 
 The optional [MusicLink](https://musiclink.one) service is used, with your own key, to translate links.

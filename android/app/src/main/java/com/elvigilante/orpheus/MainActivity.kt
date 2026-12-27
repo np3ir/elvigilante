@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Engine.resumeWhenLoaded()
+        Engine.lookForUpdate()
     }
 
     private fun takeSharedText(intent: Intent) {

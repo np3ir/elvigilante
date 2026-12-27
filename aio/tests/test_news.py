@@ -130,7 +130,8 @@ def test_after_a_failed_check_it_asks_again_soon(monkeypatch):
 def test_the_downloader_keeps_every_choice_the_page_saves():
     # core.py rewrites settings.json on each download and drops keys it has no default for
     core = (Path(__file__).parents[2] / 'orpheus' / 'core.py').read_text(encoding='utf-8')
-    for section, keys in (('artist_best_quality', ('default_quality', 'disabled_services', 'parallel_downloads', 'lyrics_folder')),
+    for section, keys in (('artist_best_quality', ('default_quality', 'disabled_services', 'parallel_downloads', 'lyrics_folder',
+                                                   'other_formats_folder', 'other_formats_skip_owned')),
                           ('artist_downloading', ('download_videos',))):
         defaults = re.split(rf'"{section}":\s*\{{', core, maxsplit=1)[1].split('}', 1)[0]
         for key in keys:

@@ -64,7 +64,62 @@ def test_settings_api_saves_quality_and_services(client, dirs):
     s = json.loads((data / 'config' / 'settings.json').read_text(encoding='utf-8'))
     assert s['global']['artist_best_quality']['default_quality'] == 'lossless'
     assert s['global']['artist_best_quality']['disabled_services'] == ['deezer']
-    assert client.get('/api/settings', headers=H).json() == {'quality': 'lossless', 'disabled_services': ['deezer']}
+    assert client.get('/api/settings', headers=H).json() == {
+        'quality': 'lossless', 'format': 'flac', 'disabled_services': ['deezer']}
+
+
+def test_other_formats_go_to_the_library_unless_a_folder_is_chosen(client, dirs):
+    data, _ = dirs
+    (data / 'config' / 'settings.json').write_text('{"global": {}}', encoding='utf-8')
+    o = {**H, 'Origin': 'http://localhost:8765'}
+
+    def save(**more):
+        return client.post('/api/settings', json={'quality': 'best', **more}, headers=o).status_code
+
+    def saved():
+        s = json.loads((data / 'config' / 'settings.json').read_text(encoding='utf-8'))
+        return s['global']['artist_best_quality'].get('other_formats_folder', '')
+
+    page = lambda: client.get('/ajustes?lang=es', headers=H).text
+    assert 'value="library" checked' in page()
+    assert save(formats_folder=' Para el carro/ ') == 200 and saved() == 'Para el carro'
+    assert 'value="folder" checked' in page() and 'value="Para el carro"' in page()
+    assert save() == 200 and saved() == 'Para el carro'                 # an older page says nothing about it
+    for bad in ('../fuera', 'C:\\Musica', 'a//b', 'x' * 201):
+        assert save(formats_folder=bad) == 400 and saved() == 'Para el carro', bad
+    assert save(formats_folder='') == 200 and saved() == ''
+
+
+def test_skipping_what_is_owned_is_a_box_in_settings(client, dirs):
+    data, _ = dirs
+    path = data / 'config' / 'settings.json'
+    path.write_text('{"global": {}}', encoding='utf-8')
+    o = {**H, 'Origin': 'http://localhost:8765'}
+    ticked = lambda: bool(re.search(r'name="skip_owned" checked', client.get('/ajustes?lang=es', headers=H).text))
+    for sent, expected in ((None, False), (True, True), (None, True), (False, False)):      # None: an older page
+        assert client.post('/api/settings', json={'quality': 'best', 'skip_owned': sent}, headers=o).status_code == 200
+        assert ticked() == expected, sent
+
+
+def chosen_format(client, page):
+    select = re.search(r'<select[^>]*name="format".*?</select>', client.get(page, headers=H).text, re.S).group(0)
+    return re.findall(r'<option value="(\w+)" selected>', select)
+
+
+def test_the_default_format_comes_already_chosen_at_home(client, dirs):
+    data, _ = dirs
+    path = data / 'config' / 'settings.json'
+    path.write_text('{}', encoding='utf-8')
+    o = {**H, 'Origin': 'http://localhost:8765'}
+    assert chosen_format(client, '/') == chosen_format(client, '/ajustes') == ['flac']
+    assert client.post('/api/settings', json={'quality': 'best', 'format': 'aac'}, headers=o).status_code == 200
+    assert chosen_format(client, '/') == chosen_format(client, '/ajustes') == ['aac']
+    # a page left open from before the update does not send it: what was chosen stays
+    assert client.post('/api/settings', json={'quality': 'best'}, headers=o).status_code == 200
+    assert client.get('/api/settings', headers=H).json()['format'] == 'aac'
+    assert client.post('/api/settings', json={'quality': 'best', 'format': 'wma'}, headers=o).status_code == 400
+    job = client.post('/api/jobs', json={'url': 'https://tidal.com/album/1'}, headers=o).json()['id']
+    assert next(j for j in client.get('/api/jobs', headers=H).json()['jobs'] if j['id'] == job)['format'] == 'aac'
 
 
 def test_settings_api_rejects_unknown_quality(client, dirs):

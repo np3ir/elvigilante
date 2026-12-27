@@ -309,8 +309,8 @@ def test_a_lost_connection_never_looks_like_a_missing_song(tmp_path):
 EDITIONS[:] = [track('2')]; one = track('2'); client = apple.module().session; client.headers()
 lost.append('2'); a = [client.alac_quality(track('2'))]                       # a hiccup
 offline = True; lost += ['2'] * 9
-a += [why(lambda: client.alac_quality(one)), '_quality' in one, why(lambda: matching._copies('applemusic', 'ISRC2', {}))]
-offline = False; lost.clear(); show(a + [client.alac_quality(one), len(matching._copies('applemusic', 'ISRC2', {}))])
+a += [why(lambda: client.alac_quality(one)), '_quality' in one, why(lambda: matching.copies('applemusic', 'ISRC2', {}))]
+offline = False; lost.clear(); show(a + [client.alac_quality(one), len(matching.copies('applemusic', 'ISRC2', {}))])
 ''')
     assert got == [[24, 96.0], ['network', 'applemusic'], False, ['network', 'applemusic'], [24, 96.0], 1]
 

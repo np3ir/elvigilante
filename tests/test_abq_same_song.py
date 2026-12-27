@@ -19,7 +19,7 @@ class _Idx:
     def __init__(self, *copies):
         self.copies = copies
 
-    def candidates(self, isrc, key=None):
+    def candidates(self, isrc, key=None, lossy=False):
         return [e for e in self.copies if e.isrc == isrc or (key and e.key == key)]
 
 

@@ -55,7 +55,7 @@ guarda: si reinicias el programa o la PC, continúa donde quedó.
 
 Para ordenar la cola: **Bajar primero** en una tarjeta en espera, **Ver toda la cola** y su buscador, o marca **Poner al principio** al añadir un enlace.
 
-En **Ajustes**, **Descargas a la vez** (de 1 a 4) reparte la lista entre varias descargas.
+En **Ajustes**, **Formato por defecto** vale para todo: sale elegido en Inicio, donde puedes cambiarlo en cada descarga, y así baja lo nuevo de **Vigilados**. Con Dolby Atmos, Vigilados baja también el FLAC, porque no todas las canciones tienen esa mezcla. **Descargas a la vez** (de 1 a 4) reparte la lista entre varias descargas.
 
 Con la casilla de videos de **Ajustes** puesta, las playlists de TIDAL también bajan sus videos. Cuando hay una
 versión nueva, la página lo dice arriba.
@@ -123,7 +123,7 @@ Luego entra en `http://192.168.1.50:8765` (el usuario puede ser cualquiera). Par
 
 ### Otros formatos
 
-En **Inicio**, el selector **Formato** deja bajar en MP3 320, AAC o Dolby Atmos (solo enlaces de TIDAL). Van aparte, en `_Otros formatos`, y el FLAC del que se convierten no se queda. La casilla **Si no hay FLAC** baja la mejor versión que den TIDAL o Deezer (canción, álbum o playlist).
+En **Inicio**, el selector **Formato** deja bajar en MP3 320, AAC o Dolby Atmos (solo enlaces de TIDAL). Quedan en tu biblioteca, en la misma carpeta del álbum: si ya tienes el FLAC, los dos conviven, ninguno reemplaza al otro y tener el MP3 no impide bajar el FLAC (los de Atmos llevan `(Atmos)` en el nombre). Si los prefieres aparte, en **Ajustes** elige **En otra carpeta** y ponle nombre: se crea dentro de tu carpeta de música, con las mismas carpetas de artista y álbum. Cambiarlo no mueve lo que ya bajaste. Con la casilla **En MP3 y AAC, no bajar las canciones que ya tengo en cualquier formato** se salta lo que ya está en tu biblioteca, también en Vigilados. Si conviertes tu música por tu cuenta, la reconoce si el archivo nuevo queda en la misma carpeta, con el mismo nombre y con su ISRC (en `.m4a`, el campo `----:com.apple.iTunes:ISRC`). El FLAC que se baja solo para convertir no se queda. Los AAC salen a 256 kbps; lo que venga en Hi-Res baja a 44.1 o 48 kHz, y los datos (ISRC, BPM, tono…) y la carátula se conservan. Si se detiene, al repetir el enlace sigue donde iba. Si una canción no se puede convertir, su FLAC queda en `_Errores de conversion`, fuera de los álbumes, y el motivo en `conversion_errors.log`. La casilla **Si no hay FLAC** baja la mejor versión que den TIDAL o Deezer (canción, álbum o playlist).
 
 ### Problemas frecuentes
 
@@ -191,7 +191,7 @@ The list is saved: if you restart the program or the computer, it continues wher
 
 To sort the queue: **Download next** on a waiting card, **Show the whole queue** and its search box, or tick **Put at the front** when adding a link.
 
-In **Settings**, **Downloads at once** (1 to 4) shares the list among several downloads.
+In **Settings**, **Default format** applies to everything: it is already chosen on Home, where you can change it for each download, and what is new in **Watched** comes in it. With Dolby Atmos, Watched downloads the FLAC too, because not every song has that mix. **Downloads at once** (1 to 4) shares the list among several downloads.
 
 With the videos box of **Settings** on, TIDAL playlists also download their videos. When a new version is out, the
 page says so at the top.
@@ -259,7 +259,7 @@ Then go to `http://192.168.1.50:8765` (any user name). To close it again: `sh re
 
 ### Other formats
 
-On **Home**, the **Format** list downloads MP3 320, AAC or Dolby Atmos (TIDAL links only). They are saved apart, in `_Otros formatos`, and the FLAC they are converted from is not kept. The **If there is no FLAC** box takes the best version TIDAL or Deezer give (song, album or playlist).
+On **Home**, the **Format** list downloads MP3 320, AAC or Dolby Atmos (TIDAL links only). They go into your library, in the same album folder: if you already have the FLAC they live side by side, neither replaces the other, and having the MP3 does not stop the FLAC (Atmos files have `(Atmos)` in their name). If you prefer them apart, choose **In another folder** in **Settings** and name it: it is created inside your music folder, with the same artist and album folders. Changing it does not move what you already downloaded. The box **In MP3 and AAC, do not download songs I already have in any format** leaves out what is in your library, in Watched too. If you convert your music yourself, it is recognised when the new file is in the same folder, under the same name and with its ISRC (in `.m4a`, the `----:com.apple.iTunes:ISRC` field). A FLAC downloaded only to be converted is not kept. AAC files are 256 kbps; Hi-Res comes down to 44.1 or 48 kHz, and the tags (ISRC, BPM, key…) and the cover are kept. If it is stopped, the same link goes on where it was. If a song cannot be converted, its FLAC is kept in `_Errores de conversion`, away from the albums, and the reason in `conversion_errors.log`. The **If there is no FLAC** box takes the best version TIDAL or Deezer give (song, album or playlist).
 
 ### Common problems
 

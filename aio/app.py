@@ -13,12 +13,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from utils import tidal_videos
+from utils import other_formats, tidal_videos
 
 from . import i18n, messages, naming, settingsfile, update, watch
 from .accounts import Accounts
 from .apple import ALL_SERVICES, Apple
-from .jobs import MAX_PARALLEL, QUALITIES, JobQueue, extract_links
+from .jobs import FORMATS, MAX_PARALLEL, QUALITIES, JobQueue, extract_links
 from .qobuz_login import QobuzLoginError
 from .security import LocalOnly
 
@@ -36,6 +36,9 @@ templates.env.globals['asset'] = asset
 
 class SettingsIn(BaseModel):
     quality: str = 'best'
+    format: str | None = None
+    formats_folder: str | None = None       # '': in the library
+    skip_owned: bool | None = None
     disabled_services: list[str] = []
     download_videos: bool = False
     parallel: int | None = Field(None, ge=1, le=MAX_PARALLEL)     # None: leave as it is
@@ -70,7 +73,7 @@ class JobIn(BaseModel):
     url: str
     quality: str = 'best'
     first: bool = False             # ahead of everything that is waiting
-    format: str = 'flac'
+    format: str | None = None       # None: the one chosen in Settings
     any_quality: bool = False
 
 
@@ -101,6 +104,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         app.state.watcher = watch.Watcher(
             watch.Store(config_dir / 'watch.db'), check_cmd or [sys.executable, '-u', str(here / 'watch_check.py')],
             app.state.queue, lambda: abq_settings().get('default_quality', 'best'),
+            default_format,
             env=lambda: dict(os.environ, PYTHONIOENCODING='utf-8', **({'TZ': time_zone()} if time_zone() else {})),
             log=config_dir / 'logs' / 'watch.log')
         yield
@@ -160,7 +164,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         ctx = {'lang': lang, 'other_lang': 'en' if lang == 'es' else 'es', 'page': page,
                't': texts.__getitem__, 'version': os.environ.get('AIO_VERSION', 'dev'),
                'texts_json': json.dumps(texts, ensure_ascii=False).replace('</', '<\\/'),
-               'quality': cfg.get('default_quality', 'best'),
+               'quality': cfg.get('default_quality', 'best'), 'format': default_format(),
                'parallel': cfg.get('parallel_downloads', 1), 'max_parallel': MAX_PARALLEL,
                'disabled': cfg.get('disabled_services') or [],
                'download_videos': bool(settings_of('artist_downloading').get('download_videos')), **extra}
@@ -194,7 +198,9 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         chosen = settings_of('general').get('video_download_path') or ''
         inside = Path(chosen).relative_to(videos_root).as_posix() if chosen and Path(chosen).is_relative_to(videos_root) else ''
         inside = '' if inside == '.' else inside
-        return render(request, 'ajustes', naming=naming, video_folder=inside, own_videos=bool(videos_dir), video_groups=[
+        return render(request, 'ajustes', naming=naming, video_folder=inside, apart=other_formats.FOLDER,
+                      formats_folder=abq_settings().get('other_formats_folder') or '',
+                      skip_owned=abq_settings().get('other_formats_skip_owned', False), own_videos=bool(videos_dir), video_groups=[
             ('folders', tidal_videos.FOLDERS, v_folders, naming.VIDEO_FOLDER_PIECES),
             ('names', tidal_videos.NAMES, v_names, tidal_videos.PIECES)], groups=[
             ('folders', naming.FOLDERS, folders, naming.FOLDER_PIECES), ('names', naming.NAMES, names, naming.NAME_PIECES)])
@@ -261,13 +267,19 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     @app.get('/api/settings')
     def get_settings():
         cfg = abq_settings()
-        return {'quality': cfg.get('default_quality', 'best'),
+        return {'quality': cfg.get('default_quality', 'best'), 'format': default_format(),
                 'disabled_services': cfg.get('disabled_services') or []}
 
     @app.post('/api/settings')
     def save_settings(body: SettingsIn):
         if body.quality not in QUALITIES:
             raise HTTPException(400, 'unknown quality')
+        if body.format is not None and body.format not in FORMATS:
+            raise HTTPException(400, 'unknown format')
+        try:
+            inside = None if body.formats_folder is None else naming.video_folder(body.formats_folder)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
         off = [s for s in ALL_SERVICES if s in body.disabled_services]
         if len(off) == len(ALL_SERVICES):
             raise HTTPException(400, 'at least one service must stay on')
@@ -275,10 +287,16 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         def change(s):
             cfg = s.setdefault('global', {}).setdefault('artist_best_quality', {})
             cfg['default_quality'], cfg['disabled_services'] = body.quality, off
+            if inside is not None:
+                cfg['other_formats_folder'] = inside
+            if body.skip_owned is not None:
+                cfg['other_formats_skip_owned'] = body.skip_owned
             if body.parallel is not None:
                 cfg['parallel_downloads'] = body.parallel
             s['global'].setdefault('artist_downloading', {})['download_videos'] = body.download_videos
         settingsfile.update(settings_path, change)
+        if body.format is not None:
+            write_small(format_file, body.format)
         return {'ok': True}
 
     @app.post('/api/naming')
@@ -313,6 +331,22 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     def newer_version():
         return {'version': checker.newer()}
 
+    def write_small(path: Path, text: str):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_suffix('.tmp')                   # never leave half of it behind
+        part.write_text(text, encoding='utf-8')
+        part.replace(path)
+
+    # Apart from settings.json: the downloader rewrites that one and drops what it does not know.
+    format_file = config_dir / 'format.txt'
+
+    def default_format() -> str:
+        try:
+            chosen = format_file.read_text(encoding='utf-8').strip()
+        except OSError:
+            return 'flac'
+        return chosen if chosen in FORMATS else 'flac'
+
     zone_file = config_dir / 'timezone.txt'
 
     def time_zone() -> str:
@@ -326,10 +360,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         if not ZONE.fullmatch(body.name):
             raise HTTPException(400, 'unknown time zone')
         if body.name != time_zone():
-            zone_file.parent.mkdir(parents=True, exist_ok=True)
-            part = zone_file.with_suffix('.tmp')          # never leave half a name behind
-            part.write_text(body.name, encoding='utf-8')
-            part.replace(zone_file)
+            write_small(zone_file, body.name)
         return {'ok': True}
 
     @app.get('/health')
@@ -343,7 +374,7 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             if not links:
                 raise ValueError('not an http(s) link')
             before = {j.id for j in app.state.queue.list()}
-            ids = app.state.queue.submit_many(links, body.quality, first=body.first, fmt=body.format,
+            ids = app.state.queue.submit_many(links, body.quality, first=body.first, fmt=body.format or default_format(),
                                               any_quality=body.any_quality)
             return {'id': ids[0], 'ids': ids, 'repeated': sum(i in before for i in ids)}
         except ValueError as e:

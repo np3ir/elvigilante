@@ -172,6 +172,8 @@ class Orpheus:
                 "search_only_services": [],
                 "alternate_ties": False,
                 "lyrics_folder": "",
+                "other_formats_folder": "",
+                "other_formats_skip_owned": False,
                 "dedup_with_library": True,
                 "library_root": "",
                 "credited_albums": False,

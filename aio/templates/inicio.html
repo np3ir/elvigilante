@@ -18,10 +18,8 @@
   </select>
   <label for="format">{{ t('format_label') }}</label>
   <select id="format" name="format" aria-describedby="format-note">
-    <option value="flac">{{ t('f_flac') }}</option>
-    <option value="mp3">{{ t('f_mp3') }}</option>
-    <option value="aac">{{ t('f_aac') }}</option>
-    <option value="atmos">{{ t('f_atmos') }}</option>
+    {% for f in ('flac', 'mp3', 'aac', 'atmos') %}<option value="{{ f }}"{% if f == format %} selected{% endif %}>{{ t('f_' + f) }}</option>
+    {% endfor %}
   </select>
   <p class="small" id="format-note">{{ t('format_note') }}</p>
   <label class="check"><input type="checkbox" name="any_quality"> {{ t('any_quality') }}</label>

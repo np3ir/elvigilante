@@ -25,6 +25,11 @@ ALTER TABLE file ADD COLUMN bits INTEGER DEFAULT 0;
 ALTER TABLE file ADD COLUMN khz REAL DEFAULT 0;
 PRAGMA user_version = 4;
 '''
+# Until 2.9 a song without a FLAC was always a failure. `any_quality`: take the best there is.
+_FROM_4 = '''
+ALTER TABLE request ADD COLUMN any_quality INTEGER DEFAULT 0;
+PRAGMA user_version = 5;
+'''
 # Until 0.4 everything came from Qobuz, and the album of a file was only in the queue.
 _FROM_1 = '''
 ALTER TABLE request ADD COLUMN service TEXT;
@@ -56,7 +61,8 @@ class Store:
         self._db.execute('PRAGMA journal_mode = WAL')
         self._db.execute('PRAGMA foreign_keys = ON')
         version = self._db.execute('PRAGMA user_version').fetchone()[0]
-        steps = {0: _SCHEMA + _FROM_3, 1: _FROM_1 + _FROM_2 + _FROM_3, 2: _FROM_2 + _FROM_3, 3: _FROM_3}.get(version)
+        steps = {0: _SCHEMA + _FROM_3 + _FROM_4, 1: _FROM_1 + _FROM_2 + _FROM_3 + _FROM_4, 2: _FROM_2 + _FROM_3 + _FROM_4,
+                 3: _FROM_3 + _FROM_4, 4: _FROM_4}.get(version)
         if steps:
             self._db.executescript('BEGIN;' + steps + 'COMMIT;')
         # Whatever was in progress when the app died starts over; finished songs are known.
@@ -78,15 +84,15 @@ class Store:
 
     # Requests: what the owner asked for
 
-    def add_request(self, service, kind, media_id, title, quality, jobs, needs_ok, info):
+    def add_request(self, service, kind, media_id, title, quality, jobs, needs_ok, info, any_quality=False):
         with self._lock, self._db:
-            for r in self._rows('SELECT id FROM request WHERE service = ? AND kind = ? AND media_id = ? AND quality = ?',
-                                service, kind, media_id, quality):
+            for r in self._rows('SELECT id FROM request WHERE service = ? AND kind = ? AND media_id = ? AND quality = ? AND any_quality = ?',
+                                service, kind, media_id, quality, int(any_quality)):
                 if self._state(r['id']) in ('needs_ok', 'waiting', 'working'):
                     return r['id']
             request = self._db.execute(
-                'INSERT INTO request (service, kind, media_id, title, quality, state, info) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                (service, kind, media_id, title, quality, 'needs_ok' if needs_ok else 'active', json.dumps(info))).lastrowid
+                'INSERT INTO request (service, kind, media_id, title, quality, state, info, any_quality) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                (service, kind, media_id, title, quality, 'needs_ok' if needs_ok else 'active', json.dumps(info), int(any_quality))).lastrowid
             self._add_jobs(request, jobs)
             return request
 
@@ -156,7 +162,7 @@ class Store:
         """`skip`: services that cannot go on for now. A compared song may use any of them: its service is 'several'."""
         with self._lock:
             job = self._one(
-                "SELECT job.*, CASE WHEN song != '' AND job.kind = 'track' THEN 'several' ELSE request.service END AS service, request.quality, request.kind AS request_kind, request.title AS request_title "
+                "SELECT job.*, CASE WHEN song != '' AND job.kind = 'track' THEN 'several' ELSE request.service END AS service, request.quality, request.any_quality, request.kind AS request_kind, request.title AS request_title "
                 "FROM job JOIN request ON request.id = request_id "
                 "WHERE job.state = 'waiting' AND request.state = 'active' "
                 f"AND CASE WHEN song != '' AND job.kind = 'track' THEN 'several' ELSE request.service END NOT IN ({', '.join('?' * len(skip))}) ORDER BY job.id LIMIT 1", *skip)
@@ -196,7 +202,8 @@ class Store:
         row = self._one('SELECT request.state FROM job JOIN request ON request.id = request_id WHERE job.id = ?', job)
         return row is None or row['state'] == 'cancelled'
 
-    # Files: songs already in Music. `place` is 'library' or 'playlist:<id>'
+    # Files: songs already in Music. `place` is 'library' or 'playlist:<id>'. Those of another format have it in front
+    # ('mp3:library'), so none of them ever counts as the FLAC of the song, nor the other way round.
 
     def find_file(self, service, track_id, place):
         return self._one('SELECT * FROM file WHERE service = ? AND track_id = ? AND place = ?', service, track_id, place)
@@ -208,15 +215,15 @@ class Store:
         return next((f for f in self._rows('SELECT * FROM file WHERE isrc = ? AND place = ? AND service != ?', isrc, place, other_than)
                      if int((f['track_id'].split('#') + ['1'])[1]) == times), None)
 
-    def find_recording(self, isrc):
-        return self._one("SELECT * FROM file WHERE isrc = ? AND place = 'library' ORDER BY quality = 'hifi' DESC, bits DESC, khz DESC", isrc) if isrc else None
+    def find_recording(self, isrc, place='library'):
+        return self._one("SELECT * FROM file WHERE isrc = ? AND place = ? ORDER BY quality = 'hifi' DESC, bits DESC, khz DESC", isrc, place) if isrc else None
 
-    def find_copy(self, isrc, album, service):
+    def find_copy(self, isrc, album, service, place='library'):
         """The same song of the same album, already in the library from another service."""
         if not isrc or not _name(album):
             return None
-        return next((f for f in self._rows("SELECT * FROM file WHERE isrc = ? AND place = 'library' AND service != ?",
-                                           isrc, service) if _name(f['album']) == _name(album)), None)
+        return next((f for f in self._rows('SELECT * FROM file WHERE isrc = ? AND place = ? AND service != ?',
+                                           isrc, place, service) if _name(f['album']) == _name(album)), None)
 
     def library_copies(self, isrc):
         return self._rows("SELECT * FROM file WHERE isrc = ? AND place = 'library'", isrc) if isrc else []

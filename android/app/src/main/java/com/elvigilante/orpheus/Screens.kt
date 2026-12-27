@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,6 +41,14 @@ private fun kindName(kind: String) = when (kind) {
     "label" -> t("sello", "label")
     "video" -> "video"
     else -> "playlist"
+}
+
+private fun qualityName(quality: String) = when (quality) {
+    "hifi" -> t("Mejor calidad", "Best quality")
+    "video" -> "Video"
+    "mp3" -> "MP3 320"
+    "aac" -> "AAC 256"
+    else -> "CD"
 }
 
 fun size(bytes: Long): String =
@@ -164,6 +173,7 @@ private fun Home(shared: String?, onSharedTaken: () -> Unit) {
                     if (!state.loaded) CircularProgressIndicator(Modifier.size(24.dp))
                 }
             }
+            state.update?.let { item { NewVersion(it) } }
             if (state.loaded) item { Accounts(state) { apple = true } }
             pauseText(state.pause)?.let { text ->
                 item {
@@ -178,27 +188,38 @@ private fun Home(shared: String?, onSharedTaken: () -> Unit) {
                     supportingText = { Text(t("Canción, álbum, playlist o artista. Sellos, solo de Qobuz.", "Track, album, playlist or artist. Labels, only from Qobuz.")) })
             }
             item {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((value, name) in listOf("hifi" to t("Mejor calidad", "Best quality"), "lossless" to "CD", "video" to "Videos")) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (value in listOf("hifi", "lossless", "mp3", "aac", "video")) {
                         FilterChip(quality == value, onClick = {
                             quality = value
                             memory.edit().putString("quality", value).apply()
-                        }, label = { Text(name) })
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Button(onClick = { add(link) }, enabled = link.isNotBlank() && !state.searching) {
-                        Text(if (state.searching) t("Buscando…", "Searching…") else t("Bajar", "Download"))
+                        }, label = { Text(if (value == "video") "Videos" else qualityName(value)) })
                     }
                 }
             }
             item {
                 Text(if (quality == "video") t("Videos de TIDAL: de un video, de un artista o de una playlist. Ocupan mucho.", "TIDAL videos: of a video, an artist or a playlist. They take a lot of space.")
+                    else if (quality == "mp3" || quality == "aac") t("Se convierte del FLAC en calidad CD, que no se queda. Los FLAC que ya tienes no se tocan.", "Converted from the CD quality FLAC, which is not kept. The FLAC you already have stay as they are.")
                     else if (quality == "hifi") t("Busca en todos tus servicios y baja de donde esté mejor. Ocupa más espacio.", "Looks in all your services and downloads from the best one. It takes more space.")
                     else t("Calidad CD: ocupa menos espacio.", "CD quality: it takes less space."), style = MaterialTheme.typography.bodySmall)
             }
+            if (quality != "video") item {
+                Row(Modifier.fillMaxWidth().toggleable(state.anyQuality, role = Role.Checkbox) { Engine.setAnyQuality(it) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(state.anyQuality, onCheckedChange = null, Modifier.padding(vertical = 12.dp))
+                    Text(t("Si no hay FLAC, bajar la mejor que haya (canción, álbum o playlist)", "If there is no FLAC, take the best there is (song, album or playlist)"),
+                        Modifier.padding(start = 12.dp))
+                }
+            }
+            item {
+                Button(onClick = { add(link) }, Modifier.fillMaxWidth(), enabled = link.isNotBlank() && !state.searching) {
+                    Text(if (state.searching) t("Buscando…", "Searching…") else t("Bajar", "Download"))
+                }
+            }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(t("Guarda en ${state.saveIn}", "Saves in ${state.saveIn}"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    val place = if (quality == "mp3" || quality == "aac") state.otherIn else state.saveIn
+                    Text(t("Guarda en $place", "Saves in $place"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { saving = true }) { Text(t("Cambiar", "Change")) }
                 }
             }
@@ -237,10 +258,28 @@ private fun Home(shared: String?, onSharedTaken: () -> Unit) {
     }
 }
 
+/** The browser downloads it and Android installs it over this one. */
+@Composable
+private fun NewVersion(update: Update) {
+    val context = LocalContext.current
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
+            Text(t("Hay una versión nueva: ${update.version}", "There is a new version: ${update.version}"), style = MaterialTheme.typography.titleMedium)
+            Text(t("Instálala encima de esta: tus cuentas y tu lista se quedan.", "Install it over this one: your accounts and your list stay."), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = {
+                try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.url))) } catch (e: ActivityNotFoundException) {
+                    Engine.say(both("Este teléfono no tiene navegador", "This phone has no browser"))
+                }
+            }, Modifier.align(Alignment.End)) { Text(t("Bajar la ${update.version}", "Download ${update.version}")) }
+        }
+    }
+}
+
 /** Where songs are saved, in which folders and with which names. Each choice counts at once, for the next songs. */
 @Composable
 private fun SavingChoices(state: UiState, onClose: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) Engine.saveIn(it) }
+    val otherPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) Engine.saveOthersIn(it) }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) Engine.saveVideosIn(it) }
     AlertDialog(
         onDismissRequest = onClose,
@@ -262,6 +301,14 @@ private fun SavingChoices(state: UiState, onClose: () -> Unit) {
                 Text(t("Vale para lo próximo que bajes. Lo ya bajado se queda donde está. Una playlist en su propia carpeta no usa esto: va dentro de Playlists, numerada en orden.",
                     "It counts for what you download next. What you have stays where it is. A playlist in its own folder does not use this: it goes inside Playlists, numbered in order."),
                     style = MaterialTheme.typography.bodySmall)
+                Text(t("MP3, AAC y lo que no hay en FLAC", "MP3, AAC and what is not in FLAC"), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
+                Text(if (state.otherChosen) state.otherIn else t("Con el resto de tu música", "With the rest of your music"))
+                TextButton(onClick = {
+                    try { otherPicker.launch(null) } catch (e: ActivityNotFoundException) {
+                        Engine.say(both("Este teléfono no tiene selector de carpetas", "This phone has no folder picker"))
+                    }
+                }) { Text(t("Ponerlos en otra carpeta", "Put them in another folder")) }
+                if (state.otherChosen) TextButton(onClick = { Engine.saveOthersIn(null) }) { Text(t("Volver a ponerlos con tu música", "Put them back with your music")) }
                 Text("Videos", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(state.videosWithArtist, { Engine.setVideosWithArtist(it) })
@@ -340,10 +387,10 @@ private val NAMES = listOf("" to "{track_number}. {artist} - {name}", "number_ti
 private fun sample(format: String, values: Map<String, String> = SAMPLE) = PIECE.replace(format) { values[it.groupValues[1]].orEmpty() }.replace("/", " / ")
 
 /** Where the songs that are not in a playlist's own folder go, with the names of the pieces. */
-private fun usualPlace(state: UiState): String {
+private fun usualPlace(state: UiState, root: String): String {
     val format = FOLDERS.firstOrNull { it.first == state.folders }?.second ?: state.folders
-    if (format.isEmpty()) return state.saveIn + t(" (todo junto, sin carpetas)", " (all together, no folders)")
-    return state.saveIn + "/" + PIECE.replace(format) { piece -> PIECES[piece.groupValues[1]]?.let { t(it.first, it.second) }.orEmpty() }
+    if (format.isEmpty()) return root + t(" (todo junto, sin carpetas)", " (all together, no folders)")
+    return root + "/" + PIECE.replace(format) { piece -> PIECES[piece.groupValues[1]]?.let { t(it.first, it.second) }.orEmpty() }
 }
 
 /** What is wrong with a format, or null. `needed` is a piece it cannot go without. */
@@ -464,7 +511,7 @@ private fun Row(request: Request, state: UiState, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(request.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOf(request.artist, titleOf(request.service), kindName(request.kind), when (request.quality) { "hifi" -> t("Mejor calidad", "Best quality"); "video" -> "Video"; else -> "CD" })
+            Text(listOf(request.artist, titleOf(request.service), kindName(request.kind), qualityName(request.quality))
                 .filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             Text(stateText(request, state), maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (request.sources.isNotEmpty()) Text(sourcesText(request), style = MaterialTheme.typography.bodySmall)
@@ -484,6 +531,7 @@ private fun Confirm(request: Request, state: UiState, onClose: () -> Unit, onSta
     var inFolder by rememberSaveable(request.id) { mutableStateOf(memory.getBoolean("in_folder", true)) }
     val video = request.quality == "video"
     val playlist = request.kind == "playlist" && !video
+    val root = if (request.quality == "mp3" || request.quality == "aac") state.otherIn else state.saveIn
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("${request.title} (${kindName(request.kind)})") },
@@ -504,8 +552,8 @@ private fun Confirm(request: Request, state: UiState, onClose: () -> Unit, onSta
                 if (playlist) {
                     Text(t("Guardar en:", "Save to:"))
                     for ((value, name, where) in listOf(
-                            Triple(true, t("En su propia carpeta, en orden", "In its own folder, in order"), "${state.saveIn}/${request.folder}"),
-                            Triple(false, t("Con el resto de tu música, sin repetir canciones", "With the rest of your music, without repeating songs"), usualPlace(state)))) {
+                            Triple(true, t("En su propia carpeta, en orden", "In its own folder, in order"), "$root/${request.folder}"),
+                            Triple(false, t("Con el resto de tu música, sin repetir canciones", "With the rest of your music, without repeating songs"), usualPlace(state, root)))) {
                         Row(Modifier.fillMaxWidth().selectable(inFolder == value, role = Role.RadioButton) { inFolder = value }
                             .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(inFolder == value, onClick = null)
@@ -515,7 +563,7 @@ private fun Confirm(request: Request, state: UiState, onClose: () -> Unit, onSta
                             }
                         }
                     }
-                } else Text(t("Se guarda en: ", "Saved in: ") + if (video) state.videoIn else usualPlace(state), style = MaterialTheme.typography.bodySmall)
+                } else Text(t("Se guarda en: ", "Saved in: ") + if (video) state.videoIn else usualPlace(state, root), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { TextButton(onClick = {

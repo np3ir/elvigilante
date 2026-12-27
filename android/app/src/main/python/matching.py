@@ -124,8 +124,9 @@ def _try(name, trouble, question, otherwise):
     return otherwise
 
 
-def _copies(name, isrc, trouble):
-    rows = _try(name, trouble, lambda service: [service.song(row) for row in service.copies(isrc)], [])
+def copies(name, isrc, trouble, which='copies'):
+    """The songs of a service that are this recording. `which` is the question: 'without_flac' only TIDAL and Deezer answer."""
+    rows = _try(name, trouble, lambda service: [service.song(row) for row in getattr(service, which)(isrc)], [])
     return [row for row in rows if row['isrc'].upper() == isrc.upper()]
 
 
@@ -164,7 +165,7 @@ def _each(hits, song, services, trouble, own, best):
         yield own['service'], own
     for hit in hits:
         for name in services:
-            rows = _copies(name, hit['isrc'], trouble)
+            rows = copies(name, hit['isrc'], trouble)
             if rows:  # the original album before a compilation
                 yield name, max(rows, key=lambda row: (tuple(row['quality']) if best else (), _key(row['album']) == _key(song['album']),
                                                        row['album_artist'] == row['artist']))
@@ -225,7 +226,7 @@ def _album(listing, services, trouble):
         for hits in known:
             here = {}
             for hit in hits:
-                here.update({row['album_id']: row['album'] for row in _copies(name, hit['isrc'], trouble)})
+                here.update({row['album_id']: row['album'] for row in copies(name, hit['isrc'], trouble)})
                 if name == 'deezer':  # it answers with one edition only; its search knew more
                     here.setdefault(hit['album_id'], '')
             albums = here if albums is None else {i: title for i, title in albums.items() if i in here}
@@ -251,7 +252,7 @@ def _artist(listing, services, trouble):
     for name in services:
         votes, names, asked, answered = Counter(), {}, 0, 0
         for hits in known():
-            rows = _copies(name, hits[0]['isrc'], trouble)
+            rows = copies(name, hits[0]['isrc'], trouble)
             asked, answered = asked + 1, answered + bool(rows)
             votes.update({row['artist_id'] for row in rows})
             names.update({row['artist_id']: row['artist'] for row in rows})

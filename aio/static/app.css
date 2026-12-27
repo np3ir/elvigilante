@@ -15,7 +15,7 @@ a { color:var(--accent); }
 .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:1rem 0; }
 label { display:block; margin:.6rem 0 .2rem; font-weight:600; }
 label.check { display:inline-flex; gap:.4rem; margin-right:1rem; font-weight:400; }
-input:not([type=checkbox]), select, textarea { width:100%; padding:.6rem; font:inherit; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
+input:not([type=checkbox], [type=radio]), select, textarea { width:100%; padding:.6rem; font:inherit; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
 fieldset { border:1px solid var(--line); border-radius:6px; margin:1rem 0; }
 button { margin-top:.9rem; padding:.65rem 1.3rem; font:inherit; font-weight:600; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
 button:disabled { opacity:.6; cursor:wait; }

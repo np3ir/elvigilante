@@ -183,9 +183,9 @@ class Store:
 class Watcher:
     """One check at a time, in the background; once a day when the owner switched it on."""
 
-    def __init__(self, store: Store, check_cmd, queue, quality, env=None, log: Path | None = None):
+    def __init__(self, store: Store, check_cmd, queue, quality, fmt=lambda: 'flac', env=None, log: Path | None = None):
         self.store, self.check_cmd, self.queue = store, list(check_cmd), queue
-        self.quality, self.env, self.log = quality, env, log
+        self.quality, self.fmt, self.env, self.log = quality, fmt, env, log
         self.running, self.done_now, self.total = False, 0, 0
         self._lock = threading.Lock()
         self._asking = threading.Lock()       # one playlist at a time is read for its artists
@@ -282,7 +282,12 @@ class Watcher:
             return
         new = self.store.new_items(url, items)
         if new:
-            self.queue.submit_many(list(new.values()), self.quality())
+            links, fmt = list(new.values()), self.fmt()
+            # Only TIDAL gives Atmos, and not for every song: the FLAC comes too, so nothing is lost.
+            self.queue.submit_many(links, self.quality(), fmt='flac' if fmt == 'atmos' else fmt)
+            tidal = [u for u in links if 'tidal.com/' in u]
+            if fmt == 'atmos' and tidal:
+                self.queue.submit_many(tidal, self.quality(), fmt=fmt)
         self.store.done(url, result.get('name') or '', items, len(new), now)
 
 

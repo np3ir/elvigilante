@@ -51,6 +51,11 @@ def _qobuz_display_artist_names(track_data: dict, album_data: dict) -> list:
     return artists
 
 
+def _qobuz_album_artist_names(first_track: dict, album_data: dict) -> list:
+    """The artist of the album, who names its folder, then the names of its first song."""
+    return list(dict.fromkeys([album_data['artist']['name'], *_qobuz_display_artist_names(first_track, album_data)]))
+
+
 module_information = ModuleInformation(
     service_name = 'Qobuz',
     module_supported_modes = ModuleModes.download | ModuleModes.credits,
@@ -749,7 +754,7 @@ class ModuleInterface:
         album_artist_list = None
         if tracks:
             first = extra_kwargs[tracks[0]]
-            album_artist_list = _qobuz_display_artist_names(first, album_data)
+            album_artist_list = _qobuz_album_artist_names(first, album_data)
 
         return AlbumInfo(
             name = album_name,

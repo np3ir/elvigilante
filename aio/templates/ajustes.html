@@ -8,6 +8,25 @@
     <option value="hires" {% if quality == 'hires' %}selected{% endif %}>{{ t('q_hires') }}</option>
     <option value="lossless" {% if quality == 'lossless' %}selected{% endif %}>{{ t('q_lossless') }}</option>
   </select>
+  <label for="s-format">{{ t('default_format') }}</label>
+  <select id="s-format" name="format" aria-describedby="s-format-note">
+    {% for f in ('flac', 'mp3', 'aac', 'atmos') %}<option value="{{ f }}"{% if f == format %} selected{% endif %}>{{ t('f_' + f) }}</option>
+    {% endfor %}
+  </select>
+  <p class="small" id="s-format-note">{{ t('default_format_note') }}</p>
+  <fieldset>
+    <legend>{{ t('formats_place') }}</legend>
+    <label class="check"><input type="radio" name="place" value="library" {% if not formats_folder %}checked{% endif %}> {{ t('formats_library') }}</label>
+    <label class="check"><input type="radio" name="place" value="folder" {% if formats_folder %}checked{% endif %}> {{ t('formats_apart') }}</label>
+    <div id="s-apart" {% if not formats_folder %}hidden{% endif %}>
+      <label for="s-folder">{{ t('formats_folder') }}</label>
+      <input id="s-folder" type="text" name="formats_folder" value="{{ formats_folder or apart }}" maxlength="200" spellcheck="false" autocomplete="off" aria-describedby="s-folder-note">
+      <p class="small" id="s-folder-note">{{ t('formats_folder_help') }}</p>
+    </div>
+    <p class="small">{{ t('formats_place_note') }}</p>
+  </fieldset>
+  <label class="check"><input type="checkbox" name="skip_owned" {% if skip_owned %}checked{% endif %} aria-describedby="s-owned-note"> {{ t('skip_owned') }}</label>
+  <p class="small" id="s-owned-note">{{ t('skip_owned_note') }}</p>
   <fieldset>
     <legend>{{ t('services_label') }}</legend>
     {% for s, name in [('qobuz','Qobuz'),('tidal','TIDAL'),('deezer','Deezer'),('applemusic','Apple Music')] %}

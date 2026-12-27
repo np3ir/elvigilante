@@ -252,7 +252,7 @@ def repair_zero_files(state, ch, log):
 def dedup_other_isrc(state, ch, log):
     groups = defaultdict(list)
     for r in state.values():
-        if r[3] and r[4] and not is_live(r[0]):
+        if r[3] and r[4] and int(r[7]) and not is_live(r[0]):      # bits 0: MP3/AAC, kept beside the FLAC
             groups[r[3]].append(r)
     n = 0
     for key, files in groups.items():

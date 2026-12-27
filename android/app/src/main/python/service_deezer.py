@@ -194,6 +194,11 @@ def withdrawn(row):
 
 
 def copies(isrc):
+    return [row for row in without_flac(isrc) if not withdrawn(row)]
+
+
+def without_flac(isrc):
+    """The songs that are this recording, also those it only has in MP3."""
     client = module().session
     try:
         row = client.get_track(client.get_track_data_by_isrc(isrc)['SNG_ID'])
@@ -201,7 +206,7 @@ def copies(isrc):
         if 'DataException' in str(e):  # nothing with that ISRC
             return []
         raise
-    return [] if withdrawn(row) else [row]
+    return [row]
 
 
 def _title(data, key):

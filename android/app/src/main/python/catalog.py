@@ -6,7 +6,8 @@ import spotify
 
 NAMES = ('qobuz', 'tidal', 'deezer', 'applemusic')
 _SHORT = ('link.deezer.com', 'deezer.page.link', 'dzr.page.link', 'spotify.link', 'spotify.app.link')
-_BYTES_PER_SECOND = {'lossless': 110_000, 'hifi': 360_000}  # typical FLAC
+_BYTES_PER_SECOND = {'lossless': 110_000, 'hifi': 360_000,  # typical FLAC
+                     'mp3': 40_000, 'aac': 32_000}
 
 
 def parse(text):

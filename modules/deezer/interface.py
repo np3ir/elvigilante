@@ -186,11 +186,13 @@ class ModuleInterface:
         for key in alb_tags:
             setattr(tags, key, alb_tags[key])
 
-        # Ensure label, upc, and genre info is present even for single track downloads
-        if (not tags.label or not tags.upc or not tags.genres) and t_data.get('ALB_ID'):
+        # Ensure album artist, label, upc, and genre info is present even for single track downloads
+        if (not tags.album_artist or not tags.label or not tags.upc or not tags.genres) and t_data.get('ALB_ID'):
             try:
                 album_data = self.session.get_album(t_data['ALB_ID'])
                 if album_data and 'DATA' in album_data:
+                    if not tags.album_artist:
+                        tags.album_artist = album_data['DATA'].get('ART_NAME')
                     if not tags.label:
                         tags.label = album_data['DATA'].get('LABEL_NAME')
                     if not tags.upc:
@@ -200,7 +202,7 @@ class ModuleInterface:
             except:
                 pass
 
-        # Ensure album_artist is set even for single track downloads (triggers credit filter)
+        # Only when the album could not be read: the song's own artist may be a guest on it
         if not tags.album_artist:
             tags.album_artist = t_data.get('ART_NAME')
 

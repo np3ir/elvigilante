@@ -6,7 +6,7 @@ from aio import messages
 LYRICS = '[lyrics] saved 1 synced (.lrc) + 1 plain (.txt) in /lyrics; 0 already there; 2 with no lyrics anywhere'
 SEEN = [
     'To download: 1 (quality upgrades: 1)   |   already in library: 2 (1 under another ISRC)   |   no FLAC source: 0',
-    'Done.', 'Nothing to download.', LYRICS,
+    'Done.', 'Nothing to download.', LYRICS, '✔ MP3: 4 song(s) in the library', '✔ AAC: 1 song(s) in Para el carro',
     '✔ recovered 2 track(s) newly downloaded via cross-service fallback',
     '• 1 failed track(s) were already in the library (confirmed during fallback)',
     '⚠️ 3 track(s) could NOT be downloaded from the tried service(s) for THIS account (restricted / unavailable here; the FLAC may exist in the catalog or for another account):',
