@@ -1,4 +1,5 @@
 """FastAPI app. Run: uvicorn --factory aio.app:app_from_env"""
+import hashlib
 import json
 import os
 import re
@@ -23,6 +24,14 @@ from .security import LocalOnly
 
 HERE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=HERE / 'templates')
+
+
+def asset(name: str) -> str:
+    """The address changes with the file: after an update the browser never runs the copy it kept."""
+    return f'/static/{name}?v={hashlib.sha256((HERE / "static" / name).read_bytes()).hexdigest()[:12]}'
+
+
+templates.env.globals['asset'] = asset
 
 
 class SettingsIn(BaseModel):
