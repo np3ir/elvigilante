@@ -1,4 +1,5 @@
 """Many links at once: the text of a list, a queue that survives a restart."""
+import json
 import os
 import sys
 import time
@@ -215,7 +216,7 @@ def test_finished_cards_can_be_taken_off_the_list(tmp_path):
         assert not q.remove(ids[2]) and not q.remove(ids[3])      # still to be downloaded
         assert q.clear_done() == 1 and states(q) == ['failed', 'running', 'queued']
         assert q.remove(ids[1]) and states(q) == ['running', 'queued']
-        assert q.queue_file.read_text(encoding='utf-8').count('tidal.com') == 2
+        assert [r['id'] for r in json.loads(q.queue_file.read_text(encoding='utf-8'))['jobs']] == ids[2:]
     finally:
         q.cancel_all()
         q.close()
