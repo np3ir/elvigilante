@@ -214,7 +214,7 @@ if (page === 'ajustes') {
     const form = ev.target, msg = $('.msg', form);
     const on = [...form.querySelectorAll('input[name=service]:checked')].map(i => i.value);
     const all = [...form.querySelectorAll('input[name=service]')].map(i => i.value);
-    const r = await api('POST', '/api/settings', { quality: form.quality.value, format: form.elements.format.value, formats_folder: form.elements.place.value === 'folder' ? apart.value.trim() || apart.defaultValue : '', disabled_services: all.filter(s => !on.includes(s)), download_videos: form.elements.download_videos.checked, parallel: +form.elements.parallel.value });
+    const r = await api('POST', '/api/settings', { quality: form.quality.value, format: form.elements.format.value, skip_owned: form.elements.skip_owned.checked, formats_folder: form.elements.place.value === 'folder' ? apart.value.trim() || apart.defaultValue : '', disabled_services: all.filter(s => !on.includes(s)), download_videos: form.elements.download_videos.checked, parallel: +form.elements.parallel.value });
     say(msg, r.ok ? T.settings_saved : T[r.data.detail] || T.saved_error, r.ok ? 'good' : 'bad');
   });
 

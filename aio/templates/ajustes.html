@@ -25,6 +25,8 @@
     </div>
     <p class="small">{{ t('formats_place_note') }}</p>
   </fieldset>
+  <label class="check"><input type="checkbox" name="skip_owned" {% if skip_owned %}checked{% endif %} aria-describedby="s-owned-note"> {{ t('skip_owned') }}</label>
+  <p class="small" id="s-owned-note">{{ t('skip_owned_note') }}</p>
   <fieldset>
     <legend>{{ t('services_label') }}</legend>
     {% for s, name in [('qobuz','Qobuz'),('tidal','TIDAL'),('deezer','Deezer'),('applemusic','Apple Music')] %}

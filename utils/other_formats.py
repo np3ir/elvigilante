@@ -2,7 +2,8 @@
 there is when no service has a FLAC. They are downloaded to a work folder and delivered
 beside the FLAC in the library, or in the folder the owner chose (setting
 artist_best_quality.other_formats_folder). The duplicate check does not count them
-(IsrcLibraryIndex.candidates), so a lossy copy cannot stop the FLAC of the same song."""
+(IsrcLibraryIndex.candidates), so a lossy copy cannot stop the FLAC of the same song. The
+other way round, other_formats_skip_owned leaves out of an MP3/AAC run what is there in any format."""
 import contextlib
 import os
 import shutil
@@ -241,12 +242,34 @@ def _library_folder(resolver, folder: str, rel: str) -> str:
     return os.path.join(*resolver.resolve(tuple(parts[:3]), {s.key for s in songs if s and s.key}), *parts[3:])
 
 
+def _owned(index, source: str):
+    """The path of the library's copy of this song, in any format."""
+    from orpheus.audio_evidence import compatible, inspect_audio
+    song = inspect_audio(source) if index else None
+    try:
+        copies = index.candidates(song.isrc, song.key, lossy=True) if song else []
+    except sqlite3.Error:                         # not known: a second copy is better than none
+        copies = []
+    return next((c.path for c in copies if compatible(c, song)), None)
+
+
+def _tell(index, target: str):
+    from orpheus.audio_evidence import inspect_audio
+    try:
+        song = inspect_audio(target) if index else None
+        if song:
+            index.add(song.isrc, target)
+    except sqlite3.Error:                         # it is in its place all the same
+        pass
+
+
 def deliver(work: str, out_path: str, fmt: str, log, convert=convert, codec=codec_of, record=None, folder='',
-            resolver=None) -> int:
+            resolver=None, index=None, skip_owned=False) -> int:
     """Takes what was downloaded in `work` to its place; returns how many songs got there.
     Nothing already there is overwritten. A song that fails stays out, and is said; the
     FLAC of a failed conversion is kept (see _keep).
     `folder`: inside the music folder, '' for the library itself. `resolver`: utils.folder_match, for the ones that go to the library.
+    `index`: the library's, told what arrives; with `skip_owned`, a song it has is not delivered again.
     What was converted leaves `work`, so this can be called after every batch."""
     from mutagen import MutagenError
     dest_root = os.path.join(out_path, folder)
@@ -266,6 +289,11 @@ def deliver(work: str, out_path: str, fmt: str, log, convert=convert, codec=code
                     continue                      # this song has no Atmos mix
                 if fmt == 'any' and ext.lower() == '.flac':
                     root = out_path               # it was a FLAC after all: to the library
+                own = _owned(index, source) if skip_owned and fmt in LOSSY else None
+                if own:                           # another download brought it meanwhile
+                    log(f'• {name}: already there')
+                    _done(source, own, record)
+                    continue
                 if fmt in LOSSY:
                     new_ext = LOSSY[fmt][0]
                 if fmt == 'atmos':
@@ -284,6 +312,7 @@ def deliver(work: str, out_path: str, fmt: str, log, convert=convert, codec=code
                 else:
                     shutil.move(source, target)
                 delivered += 1
+                _tell(index, target)
                 folders[source_dir] = os.path.dirname(target)
             except (OSError, subprocess.SubprocessError, MutagenError, ConversionError) as e:
                 log(f'⚠️ {name}: not delivered ({type(e).__name__})')

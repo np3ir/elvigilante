@@ -124,3 +124,64 @@ def test_the_mp3_lands_in_the_album_folder_the_flac_already_has(lib, tmp_path):
     resolver = sp._resolver(index, str(root), str(tmp_path), quiet)
     assert of.deliver(str(work), str(root), 'mp3', quiet, resolver=resolver) == 1
     assert names(root) == ['A/Art/(2020) Alb/01. Song.flac', 'A/Art/(2020) Alb/01. Song.mp3']
+
+
+# ---- not downloading again in MP3/AAC what is already there (setting other_formats_skip_owned) ----
+
+@pytest.mark.parametrize('ext', ['.flac', '.mp3', '.m4a'])
+def test_any_copy_counts_for_an_mp3_or_aac(lib, ext):
+    import artist_best_quality as abq
+    root, index = lib
+    old = song(root / 'A' / ('Song' + ext))
+    index.build()
+    assert [c.path for c in abq.owned_copies(index, ISRC, {'deezer': [1]}, ['deezer'], lossy=True)] == [old]
+    assert bool(abq.owned_copies(index, ISRC, {'deezer': [1]}, ['deezer'], lossy=False)) == (ext == '.flac')
+
+
+def test_a_song_converted_outside_is_recognised_without_a_new_scan(lib):
+    root, index = lib
+    flac = song(root / 'A' / 'Song.flac')
+    index.build()
+    os.remove(flac)
+    aac = song(root / 'A' / 'Song.m4a')
+    assert [c.path for c in index.candidates(ISRC, lossy=True)] == [aac]
+    assert index.candidates(ISRC) == []                                  # the FLAC is gone: it can be asked for again
+    os.remove(aac)
+    assert index.candidates(ISRC, lossy=True) == []
+
+
+def test_another_song_under_the_same_name_is_not_taken_for_it(lib):
+    root, index = lib
+    flac = song(root / 'A' / 'Song.flac')
+    index.build()
+    os.remove(flac)
+    song(root / 'A' / 'Song.m4a', isrc='OTHER0000001')
+    assert index.candidates(ISRC, lossy=True) == []
+
+
+def test_what_is_delivered_counts_at_once_and_a_repeat_is_left_out(lib, tmp_path):
+    root, index = lib
+    index.build()
+    said = []
+    for album in ('One', 'Two'):                    # two links at the same time can bring the same song
+        song(tmp_path / album / 'A' / 'Art' / album / 'Song.flac')
+    assert of.deliver(str(tmp_path / 'One'), str(root), 'aac', said.append, index=index, skip_owned=True) == 1
+    assert of.deliver(str(tmp_path / 'Two'), str(root), 'aac', said.append, index=index, skip_owned=True) == 0
+    assert names(root) == ['A/Art/One/Song.m4a'] and 'already there' in said[-1]
+    assert not list((tmp_path / 'Two').rglob('*.flac'))
+    song(tmp_path / 'Three' / 'A' / 'Art' / 'Two' / 'Song.flac')
+    assert of.deliver(str(tmp_path / 'Three'), str(root), 'aac', said.append, index=index) == 1      # both copies wanted
+
+
+def test_an_index_that_fails_does_not_stop_the_delivery(lib, tmp_path):
+    import sqlite3
+
+    class Broken:
+        def candidates(self, *a, **k):
+            raise sqlite3.OperationalError('database is locked')
+
+        def add(self, *a, **k):
+            raise sqlite3.OperationalError('database is locked')
+    root, _ = lib
+    song(tmp_path / 'One' / 'A' / 'Art' / 'One' / 'Song.flac')
+    assert of.deliver(str(tmp_path / 'One'), str(root), 'aac', print, index=Broken(), skip_owned=True) == 1

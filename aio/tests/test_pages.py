@@ -90,6 +90,17 @@ def test_other_formats_go_to_the_library_unless_a_folder_is_chosen(client, dirs)
     assert save(formats_folder='') == 200 and saved() == ''
 
 
+def test_skipping_what_is_owned_is_a_box_in_settings(client, dirs):
+    data, _ = dirs
+    path = data / 'config' / 'settings.json'
+    path.write_text('{"global": {}}', encoding='utf-8')
+    o = {**H, 'Origin': 'http://localhost:8765'}
+    ticked = lambda: bool(re.search(r'name="skip_owned" checked', client.get('/ajustes?lang=es', headers=H).text))
+    for sent, expected in ((None, False), (True, True), (None, True), (False, False)):      # None: an older page
+        assert client.post('/api/settings', json={'quality': 'best', 'skip_owned': sent}, headers=o).status_code == 200
+        assert ticked() == expected, sent
+
+
 def chosen_format(client, page):
     select = re.search(r'<select[^>]*name="format".*?</select>', client.get(page, headers=H).text, re.S).group(0)
     return re.findall(r'<option value="(\w+)" selected>', select)

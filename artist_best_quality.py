@@ -172,6 +172,7 @@ def abq_config(settings):
     cfg.setdefault('alternate_ties', False)
     cfg.setdefault('lyrics_folder', '')
     cfg.setdefault('other_formats_folder', '')
+    cfg.setdefault('other_formats_skip_owned', False)
     # keep only known services, preserve order, append any missing
     order = [s for s in cfg['prefer_order'] if s in ALL_SERVICES]
     for s in ALL_SERVICES:
@@ -2246,7 +2247,12 @@ def fill_missing_facts(isrcs):
         _tidal_guest_isrc_query(todo[n:n + _TIDAL_ISRC_BATCH])
 
 
-def same_song_copies(idx, isrc, cands, order):
+def owned_copies(idx, isrc, cands, order, lossy):
+    """What the library has of a song. A FLAC only counts FLACs; an MP3/AAC (`lossy`), any copy."""
+    return idx.candidates(isrc, lossy=lossy) or same_song_copies(idx, isrc, cands, order, lossy)
+
+
+def same_song_copies(idx, isrc, cands, order, lossy=False):
     """Library copies of this song under ANOTHER ISRC, by the downloader's own rule and
     with the facts of the track it would download. [] when the facts are not known."""
     from orpheus.library_dedup import song_matches
@@ -2254,7 +2260,7 @@ def same_song_copies(idx, isrc, cands, order):
     if not facts:
         return []
     artist, title, seconds, explicit, live = facts
-    return song_matches(idx, isrc, artist, title, explicit, seconds, live)
+    return song_matches(idx, isrc, artist, title, explicit, seconds, live, lossy)
 
 
 DEEZER_QUALITY = (16, 44.1)      # the best Deezer serves
@@ -2674,7 +2680,10 @@ def main():
     delivered_apart = 0
     if args.fmt != 'flac':
         other = tempfile.mkdtemp(prefix='abq-format-')
-        args.no_dedup = args.no_stage = True      # what the library has in FLAC does not count
+        # what the library has does not count, unless the owner wants no second copy
+        skip_owned = args.fmt in other_formats.LOSSY and cfg['other_formats_skip_owned'] and not args.no_dedup
+        args.no_dedup, args.no_stage = not skip_owned, True
+        deliver_to['skip_owned'] = skip_owned
         cfg['lyrics_folder'] = ''                 # those are kept for the library's songs
         if args.fmt in other_formats.LOSSY:
             dlq = 'lossless'                      # 16 bit is all an MP3 or AAC needs
@@ -2682,7 +2691,7 @@ def main():
     from utils import stage_publish as _sp
     if out_path and (other or args.any_if_no_flac):      # into the album folders the library already has
         from orpheus.isrc_library_index import IsrcLibraryIndex
-        formats_index = IsrcLibraryIndex(out_path, CONFIG_DIR, print_fn=log)
+        formats_index = deliver_to['index'] = IsrcLibraryIndex(out_path, CONFIG_DIR, print_fn=log)
         deliver_to['resolver'] = _sp._resolver(formats_index, out_path, CONFIG_DIR, log)
     stage_dir = _sp.resolve_stage_dir(settings, out_path, args.no_stage, args.stage_dir, SCRIPT_DIR)
     upgrade = library_upgrade_enabled(settings)
@@ -2919,7 +2928,7 @@ def main():
         if idx is not None:
             for isrc in union:
                 try:
-                    library[isrc] = idx.candidates(isrc)
+                    library[isrc] = idx.candidates(isrc, lossy=bool(other))
                 except Exception:
                     library[isrc] = []
             fill_missing_facts([i for i, have in library.items() if not have])
@@ -2944,9 +2953,9 @@ def main():
                 continue  # exact hi-res requested, none available
             if idx is not None:
                 try:
-                    have = library[isrc] or same_song_copies(idx, isrc, cands, order)
+                    have = library[isrc] or owned_copies(idx, isrc, cands, order, bool(other))
                     if have:
-                        if not (upgrade and target != 'lossless' and offers_upgrade(have[0], cands[order[0]])):
+                        if other or not (upgrade and target != 'lossless' and offers_upgrade(have[0], cands[order[0]])):
                             skipped_have += 1
                             other_isrc += not library[isrc]
                             continue

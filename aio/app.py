@@ -38,6 +38,7 @@ class SettingsIn(BaseModel):
     quality: str = 'best'
     format: str | None = None
     formats_folder: str | None = None       # '': in the library
+    skip_owned: bool | None = None
     disabled_services: list[str] = []
     download_videos: bool = False
     parallel: int | None = Field(None, ge=1, le=MAX_PARALLEL)     # None: leave as it is
@@ -198,7 +199,8 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         inside = Path(chosen).relative_to(videos_root).as_posix() if chosen and Path(chosen).is_relative_to(videos_root) else ''
         inside = '' if inside == '.' else inside
         return render(request, 'ajustes', naming=naming, video_folder=inside, apart=other_formats.FOLDER,
-                      formats_folder=abq_settings().get('other_formats_folder') or '', own_videos=bool(videos_dir), video_groups=[
+                      formats_folder=abq_settings().get('other_formats_folder') or '',
+                      skip_owned=abq_settings().get('other_formats_skip_owned', False), own_videos=bool(videos_dir), video_groups=[
             ('folders', tidal_videos.FOLDERS, v_folders, naming.VIDEO_FOLDER_PIECES),
             ('names', tidal_videos.NAMES, v_names, tidal_videos.PIECES)], groups=[
             ('folders', naming.FOLDERS, folders, naming.FOLDER_PIECES), ('names', naming.NAMES, names, naming.NAME_PIECES)])
@@ -287,6 +289,8 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             cfg['default_quality'], cfg['disabled_services'] = body.quality, off
             if inside is not None:
                 cfg['other_formats_folder'] = inside
+            if body.skip_owned is not None:
+                cfg['other_formats_skip_owned'] = body.skip_owned
             if body.parallel is not None:
                 cfg['parallel_downloads'] = body.parallel
             s['global'].setdefault('artist_downloading', {})['download_videos'] = body.download_videos

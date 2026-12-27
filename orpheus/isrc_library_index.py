@@ -270,9 +270,24 @@ class IsrcLibraryIndex:
         result = []
         for path in paths:
             evidence = inspect_audio(path, self.root)
+            if evidence is None and lossy:
+                evidence = self._converted(path)
             if evidence and (lossy or evidence.lossless) and ((isrc and evidence.isrc == isrc) or (key and evidence.key == key)):
                 result.append(evidence)
         return sorted(result, key=lambda e: (e.rank, -len(e.path), e.path), reverse=True)
+
+    def _converted(self, path):
+        """An indexed file that is gone, converted outside the program: same place and name,
+        another extension. Found without scanning the library again."""
+        if os.path.exists(path):
+            return None
+        stem, old = os.path.splitext(path)
+        for ext in sorted(AUDIO_EXT - {old.lower()}):
+            if os.path.isfile(stem + ext):
+                evidence = inspect_audio(stem + ext, self.root)
+                if evidence:
+                    return evidence
+        return None
 
     def keys_under(self, folder):
         """Song keys of the indexed files inside `folder` (used to recognise an album
