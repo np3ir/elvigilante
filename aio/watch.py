@@ -88,6 +88,11 @@ class Store:
         return {'items': [dict(r) for r in rows], 'matching': matching,
                 'totals': {'playlist': totals.get('playlist', 0), 'artist': totals.get('artist', 0)}}
 
+    def links(self, kind: str) -> list[str]:
+        with self._db() as db:
+            return [r[0] for r in db.execute('SELECT url FROM watched WHERE kind=? '
+                                             'ORDER BY name COLLATE NOCASE, url', (kind,))]
+
     def due(self, now: float, urls=None) -> list[str]:
         """Longest unchecked first: every playlist that is due, and a batch of artists."""
         with self._db() as db:

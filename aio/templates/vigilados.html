@@ -22,6 +22,7 @@
 <p><button type="button" data-kind="playlist" aria-pressed="true">{{ t('watch_playlists') }} <span></span></button>
   <button type="button" data-kind="artist" aria-pressed="false">{{ t('watch_artists') }} <span></span></button></p>
 <p id="watch-note" hidden>{{ t('watch_artist_note') }}</p>
+<p><a id="watch-export" href="/api/watch/export?kind=playlist" download>{{ t('watch_export') }}</a></p>
 <label for="watch-search">{{ t('watch_search') }}</label>
 <input id="watch-search" type="search">
 <ul id="watch-list"></ul>

@@ -256,6 +256,7 @@ if (page === 'vigilados') {
       $('span', b).textContent = d.totals[b.dataset.kind];
     });
     $('#watch-note').hidden = kind !== 'artist';
+    $('#watch-export').href = '/api/watch/export?kind=' + kind;
     $('#watch-daily').checked = d.daily;
     $('#watch-check').disabled = d.running;
     if (d.running) say(msg, `${T.watch_running} ${d.done} / ${d.total}`);

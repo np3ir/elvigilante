@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
@@ -218,6 +218,12 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             raise HTTPException(400, str(e))
         except RuntimeError as e:
             raise HTTPException(502, str(e)[:300])
+
+    @app.get('/api/watch/export')
+    def watch_export(kind: str = 'artist'):
+        kind = 'playlist' if kind == 'playlist' else 'artist'
+        text = ''.join(url + '\n' for url in app.state.watcher.store.links(kind))
+        return PlainTextResponse(text, headers={'Content-Disposition': f'attachment; filename="{kind}s.txt"'})
 
     @app.post('/api/watch/remove')
     def watch_remove(body: WatchIn):

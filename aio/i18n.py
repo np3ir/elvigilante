@@ -2,6 +2,7 @@
 
 TEXT = {
     'es': {
+        'watch_export': 'Descargar lista de enlaces (.txt)',
         'watch_found_all': 'Vigilar todos',
         'watch_added': 'Añadidos',
         'watch_skipped': 'No sirven',
@@ -197,6 +198,7 @@ TEXT = {
                       'redistribuir. El desarrollador no se hace responsable del mal uso de este programa.',
     },
     'en': {
+        'watch_export': 'Download the list of links (.txt)',
         'watch_found_all': 'Watch all',
         'watch_added': 'Added',
         'watch_skipped': 'Not usable',

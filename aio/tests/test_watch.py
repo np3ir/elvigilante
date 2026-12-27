@@ -81,6 +81,8 @@ def test_a_check_queues_only_what_is_new(tmp_path):
         assert client.get('/vigilados').status_code == 200
         many = client.post('/api/watch', json={'url': LIST + '2\nabq https://tidal.com/artist/3 ; https://tidal.com/album/1'}, headers=HEAD)
         assert many.json() == {'urls': [LIST + '2', 'https://tidal.com/artist/3'], 'bad': 1}
+        out = client.get('/api/watch/export?kind=artist')
+        assert out.text == 'https://tidal.com/artist/3\n' and 'artists.txt' in out.headers['content-disposition']
         assert client.post('/api/watch', json={'url': 'https://tidal.com/album/1'}, headers=HEAD).status_code == 400
 
 
