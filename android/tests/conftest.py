@@ -13,6 +13,7 @@ FIXTURES = ROOT / 'tests/fixtures'
 sys.path.insert(0, str(SOURCE))
 
 os.environ.setdefault('ALAC2FLAC', str(ROOT / 'native/alac2flac/target/release/alac2flac.dll'))  # native/build_alac2flac.sh pc
+os.environ.setdefault('LOSSY', str(ROOT / 'native/lossy/target/release/lossy.dll'))  # native/build_lossy.sh pc
 
 TRACK = 'https://open.qobuz.com/track/52151405'
 

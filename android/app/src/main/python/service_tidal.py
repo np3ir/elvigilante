@@ -283,6 +283,11 @@ def copies(isrc):
     return [row for row in module().session.get_tracks_by_isrc(isrc).get('items') or [] if not withdrawn(row)]
 
 
+def without_flac(isrc):
+    """The songs that are this recording, also those it only has in AAC."""
+    return copies(isrc)
+
+
 def _title(row):
     title = (row.get('title') or '').strip()
     return title + (f" ({row['version']})" if row.get('version') else '')

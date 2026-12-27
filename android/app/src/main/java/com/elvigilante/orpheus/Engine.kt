@@ -42,6 +42,7 @@ data class Request(
     val unreadable: Int, val unread: Int,  // what is not a song in a Spotify list; the albums of an artist no service could open
     val sources: Map<String, Int>,  // who gave the songs
     val folder: String,  // the one of a playlist, inside the place where songs are saved
+    val shelf: String,  // the folder that holds everything in MP3 or in AAC, or nothing
     val saved: String, val spread: Boolean,  // where its songs ended up, and whether in folders inside that one
     val songBySong: Boolean, val comparing: Boolean,  // each song from whoever has it best; an artist whose services are still to be compared
 ) {
@@ -70,7 +71,8 @@ data class UiState(
     val spanish: Boolean = true,  // here too, so the notification changes with it
     val saveIn: String = Saving.DEFAULT, val folders: String = "", val names: String = "",
     val videoIn: String = "", val videoChosen: Boolean = false, val videoFolders: String = "", val videoNames: String = "",
-    val videosWithArtist: Boolean = false,
+    val videosWithArtist: Boolean = false, val anyQuality: Boolean = false,
+    val update: Update? = null,
 ) {
     /** The one being downloaded or, in a pause, the next one. The newest request comes first. */
     val current get() = requests.firstOrNull { it.state == "working" }
@@ -91,8 +93,9 @@ object Engine {
     /** Starting Python takes seconds: never touch this on the main thread. */
     private val python by lazy {
         if (!Python.isStarted()) Python.start(AndroidPlatform(app))
-        // alac.py asks for it by name, and Android then gives the one already loaded.
-        try { System.loadLibrary("alac2flac") } catch (e: UnsatisfiedLinkError) { Log.e("Orpheus", "Without Apple's converter", e) }
+        // alac.py and lossy.py ask for them by name, and Android then gives the one already loaded.
+        for (converter in listOf("alac2flac", "lossy"))
+            try { System.loadLibrary(converter) } catch (e: UnsatisfiedLinkError) { Log.e("Orpheus", "Without $converter", e) }
         val py = Python.getInstance()
         val zip = File(app.cacheDir, "orpheus.zip")
         app.assets.open("orpheus.zip").use { from -> zip.outputStream().use { from.copyTo(it) } }
@@ -125,6 +128,11 @@ object Engine {
         refreshes.trySend(Unit)
     }
 
+    /** Each time the app opens. */
+    fun lookForUpdate() {
+        scope.launch { val found = Updates.newer(app); mutable.update { it.copy(update = found) } }
+    }
+
     fun say(text: String) = mutable.update { it.copy(message = text) }
 
     fun setSigningIn(service: String?, code: String? = null) = mutable.update { it.copy(signingIn = service, code = code) }
@@ -144,7 +152,8 @@ object Engine {
     private fun showSaving() =
         mutable.update { it.copy(saveIn = Saving.label(app), folders = Saving.folders(app), names = Saving.names(app),
             videoIn = MusicFolder(app).videoFolder(), videoChosen = Saving.videoTree(app) != null,
-            videoFolders = Saving.videoFolders(app), videoNames = Saving.videoNames(app), videosWithArtist = Saving.videosWithArtist(app)) }
+            videoFolders = Saving.videoFolders(app), videoNames = Saving.videoNames(app), videosWithArtist = Saving.videosWithArtist(app),
+            anyQuality = Saving.anyQuality(app)) }
 
     /** Null goes back to the usual folder. It counts from the next song on, and wakes a queue that waits for a folder. */
     fun saveIn(tree: Uri?) = act(resume = true) {
@@ -175,6 +184,11 @@ object Engine {
         showSaving()
     }
 
+    fun setAnyQuality(on: Boolean) {
+        Saving.setAnyQuality(app, on)
+        showSaving()
+    }
+
     fun setPause(pause: Pause?) = mutable.update { it.copy(pause = pause) }
 
     private fun guarded(action: () -> Unit) {
@@ -198,7 +212,7 @@ object Engine {
                 it.getInt("tracks_failed"), it.getString("current"), it.getInt("current_done"),
                 it.getInt("current_total"), info.optInt("unreadable"), info.optInt("unread"),
                 it.getJSONObject("sources").let { from -> SERVICES.keys.filter(from::has).associateWith(from::getInt) },
-                it.getString("folder"), info.optString("saved"), info.optBoolean("spread"),
+                it.getString("folder"), it.getString("shelf"), info.optString("saved"), info.optBoolean("spread"),
                 it.getInt("by_song") == 1, it.getInt("comparing") == 1)
         }
         val accounts = view.getJSONObject("accounts").let { found ->
@@ -219,7 +233,7 @@ object Engine {
         mutable.update { it.copy(searching = true, message = "") }
         var added: Long? = null
         guarded {
-            val answer = JSONObject(python.worker.callAttr("add", python.store, text, quality, Saving.videosWithArtist(app)).toString())
+            val answer = JSONObject(python.worker.callAttr("add", python.store, text, quality, Saving.videosWithArtist(app), Saving.anyQuality(app)).toString())
             if (answer.has("error")) say(answer.getString("error")) else {
                 added = answer.getLong("request")
                 if (answer.has("note")) say(answer.getString("note"))
@@ -316,6 +330,7 @@ class Phone(private val music: MusicFolder, private val stop: () -> Boolean) {
     fun videoFolder() = music.videoFolder()
     fun videoTrouble() = music.videoTrouble()
     fun remux(from: String, to: String) = com.elvigilante.orpheus.remux(from, to)
+    fun toAac(wav: String, m4a: String) = com.elvigilante.orpheus.toAac(wav, m4a)
     fun exists(uri: String) = music.exists(uri)
     fun album(uri: String) = music.album(uri)
     fun delete(uri: String) = music.delete(uri)

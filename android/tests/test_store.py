@@ -266,3 +266,14 @@ def test_a_0_8_1_database_keeps_its_files_without_a_real_quality(tmp_path):
 
 def test_a_request_taken_off_the_list_halfway_does_not_matter(s):
     s.saved_in(99, 'Music')
+
+
+def test_a_2_9_database_keeps_its_queue(path):
+    """It had no column for the songs without FLAC."""
+    import store
+    old = sqlite3.connect(path)
+    old.executescript(store._SCHEMA + store._FROM_3 + "INSERT INTO request VALUES (1, 'tidal', 'album', 'A', 'Disc', 'hifi', 'active', '{}');"
+                      "INSERT INTO job (request_id, kind, media_id, title, place) VALUES (1, 'album', 'A', 'Disc', 'library');")
+    old.close()
+    job = Store(path).next_job()
+    assert (job['media_id'], job['quality'], job['any_quality']) == ('A', 'hifi', 0)

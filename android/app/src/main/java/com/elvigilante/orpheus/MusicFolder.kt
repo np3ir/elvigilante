@@ -26,8 +26,14 @@ class MusicFolder(private val context: Context) {
     }
 
     fun publish(path: String, folder: String, name: String): String = Saving.tree(context)
-        ?.let { publishIn(it, File(path), folder.removePrefix(Saving.DEFAULT).trim('/'), name) } ?: publishInPhone(path, folder, name, "audio/flac",
+        ?.let { publishIn(it, File(path), folder.removePrefix(Saving.DEFAULT).trim('/'), name) } ?: publishInPhone(path, folder, name, audioType(name),
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY))
+
+    private fun audioType(name: String) = when (name.substringAfterLast('.')) {
+        "mp3" -> "audio/mpeg"
+        "m4a" -> "audio/mp4"
+        else -> "audio/flac"
+    }
 
     /** Videos go to their own place: Android does not take them in Music. */
     fun videoFolder() = Saving.videoTree(context)?.let(Saving::name)

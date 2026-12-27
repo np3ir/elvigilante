@@ -10,6 +10,7 @@ __pycache__/
 .superpowers/
 signing/
 native/alac2flac/target/
+native/lossy/target/
 native/gamdl/gamdl/
 native/gamdl/pyandroid/
 native/gamdl/target/
