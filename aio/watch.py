@@ -164,6 +164,7 @@ class Watcher:
         self.quality, self.env, self.log = quality, env, log
         self.running, self.done_now, self.total = False, 0, 0
         self._lock = threading.Lock()
+        self._waiting = []                    # links asked for while a check was running
         self._closed = threading.Event()
         self._proc = None
         threading.Thread(target=self._daily, daemon=True).start()
@@ -171,6 +172,7 @@ class Watcher:
     def start(self, urls=None) -> bool:
         with self._lock:
             if self.running:
+                self._waiting += urls or []   # they get their first look right after
                 return False
             due = self.store.due(time.time(), urls)
             if not due:
@@ -221,7 +223,10 @@ class Watcher:
         except (OSError, ValueError, sqlite3.Error) as e:
             self.store.set('last_error', str(e)[:300])
         finally:
-            self.running = False
+            with self._lock:
+                self.running, waiting, self._waiting = False, self._waiting, []
+            if waiting and not self._closed.is_set():
+                self.start(waiting)
 
     def _take(self, result: dict):
         url, now = result.get('url'), time.time()

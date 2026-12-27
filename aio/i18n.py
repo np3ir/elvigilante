@@ -2,6 +2,7 @@
 
 TEXT = {
     'es': {
+        'watch_found_all': 'Vigilar todos',
         'watch_added': 'Añadidos',
         'watch_skipped': 'No sirven',
         'watch_who': 'Artistas',
@@ -196,6 +197,7 @@ TEXT = {
                       'redistribuir. El desarrollador no se hace responsable del mal uso de este programa.',
     },
     'en': {
+        'watch_found_all': 'Watch all',
         'watch_added': 'Added',
         'watch_skipped': 'Not usable',
         'watch_who': 'Artists',

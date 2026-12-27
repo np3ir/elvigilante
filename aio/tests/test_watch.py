@@ -99,3 +99,21 @@ def test_the_artists_of_a_playlist_leave_out_those_already_watched(tmp_path):
     with pytest.raises(ValueError):
         watcher.artists_of('https://tidal.com/artist/1')
     watcher.close()
+
+
+def test_links_added_during_a_check_are_looked_at_right_after(tmp_path):
+    check = tmp_path / 'check.py'
+    check.write_text('import json,sys,time\n'
+                     'for url in json.load(sys.stdin):\n'
+                     '    time.sleep(0.3)\n'
+                     '    print(json.dumps({"url": url, "items": {"1": "x"}}), flush=True)\n')
+    watcher = watch.Watcher(watch.Store(tmp_path / 'watch.db'), [sys.executable, str(check)], None, lambda: 'best')
+    first, second = watcher.store.add(LIST), watcher.store.add(LIST + '2')
+    assert watcher.start([first])
+    assert not watcher.start([second])
+    for _ in range(100):
+        if all(i['checked'] for i in watcher.store.page('playlist')['items']):
+            break
+        time.sleep(0.05)
+    assert all(i['checked'] for i in watcher.store.page('playlist')['items'])
+    watcher.close()

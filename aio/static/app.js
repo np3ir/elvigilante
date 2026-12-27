@@ -289,7 +289,7 @@ if (page === 'vigilados') {
     asked = url;
     const note = $('#found-msg'), list = $('#found-list');
     $('#found').hidden = false;
-    $('#found-add').hidden = true;
+    $('#found-add').hidden = $('#found-all').hidden = true;
     list.replaceChildren();
     say(note, T.watch_found_wait);
     $('#found').scrollIntoView();
@@ -297,7 +297,7 @@ if (page === 'vigilados') {
     if (asked !== url) return;           // another playlist was asked for meanwhile
     if (!r.ok) return say(note, r.data.detail || T.watch_bad, 'bad');
     say(note, r.data.artists.length ? '' : T.watch_found_none);
-    $('#found-add').hidden = !r.data.artists.length;
+    $('#found-add').hidden = $('#found-all').hidden = !r.data.artists.length;
     list.replaceChildren(...r.data.artists.map(a => {
       const li = el('li'), label = el('label'), box = el('input');
       box.type = 'checkbox';
@@ -308,6 +308,10 @@ if (page === 'vigilados') {
       return li;
     }));
   }
+  $('#found-all').addEventListener('click', () => {
+    document.querySelectorAll('#found-list input').forEach(box => { box.checked = true; });
+    $('#found-add').click();
+  });
   $('#found-add').addEventListener('click', async ev => {
     ev.target.disabled = true;
     for (const box of [...document.querySelectorAll('#found-list input:checked')]) {
