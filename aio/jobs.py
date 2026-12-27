@@ -189,6 +189,8 @@ class JobQueue:
         try:
             for row in settingsfile.read(self.queue_file)['jobs']:
                 job = Job(row['id'], row['url'], row['quality'], row['state'], summary=row.get('summary', ''))
+                if not (isinstance(job.url, str) and isinstance(job.quality, str)):
+                    continue                             # a damaged row: the others still load
                 if job.state == 'cancelling':
                     job.state = 'cancelled'
                 if job.state in ('running', 'queued'):   # it was cut: again, abq skips what is there

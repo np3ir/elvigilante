@@ -50,8 +50,8 @@ if (page === 'inicio') {
   $('#cancel-all').addEventListener('click', async ev => {
     if (!confirm(T.cancel_all_ask)) return;
     ev.target.disabled = true;           // it can take a moment: show that it was taken
-    await api('POST', '/api/jobs/cancel-all'); await refreshJobs();
-    ev.target.disabled = false;
+    try { await api('POST', '/api/jobs/cancel-all'); await refreshJobs(); }
+    finally { ev.target.disabled = false; }
   });
   $('#clear-done').addEventListener('click', async () => { await api('POST', '/api/jobs/clear-done'); refreshJobs(); });
   let whole = false;
