@@ -81,7 +81,8 @@ class JobQueue:
     def submit(self, url: str, quality: str) -> str:
         return self.submit_many([url], quality)[0]
 
-    def submit_many(self, urls, quality: str) -> list[str]:
+    def submit_many(self, urls, quality: str, first: bool = False) -> list[str]:
+        """One id per different link; a link already waiting or running keeps its job."""
         urls = [check_url(url) for url in urls]
         if quality not in QUALITIES and quality != VIDEOS:
             raise ValueError('unknown quality')
@@ -91,12 +92,36 @@ class JobQueue:
             if not any(j.state in ('queued', 'running', 'cancelling') for j in self._jobs.values()):
                 # a new list starts a new count; single links keep the last 20
                 self._jobs = {} if len(jobs) > 1 else dict(list(self._jobs.items())[-20:])
+            active = {(j.url, j.quality): j.id for j in self._jobs.values() if j.state in ('queued', 'running')}
+            ids = []
             for job in jobs:
-                self._jobs[job.id] = job
-                self._pending.append(job.id)
+                job_id = active.setdefault((job.url, job.quality), job.id)
+                if job_id == job.id:
+                    self._jobs[job.id] = job
+                    self._pending.append(job.id)
+                if job_id not in ids:
+                    ids.append(job_id)
+            if first:
+                for job_id in reversed(ids):
+                    self._to_front(job_id)
             self._save()
             self._cv.notify_all()
-        return [job.id for job in jobs]
+        return ids
+
+    def _to_front(self, job_id: str) -> bool:
+        if job_id not in self._pending:
+            return False
+        self._pending.remove(job_id)
+        self._pending.appendleft(job_id)
+        return True
+
+    def first(self, job_id: str) -> bool:
+        """A waiting one goes next."""
+        with self._cv:
+            moved = self._to_front(job_id)
+            if moved:
+                self._save()
+        return moved
 
     def cancel_all(self):
         with self._cv:
@@ -119,13 +144,17 @@ class JobQueue:
     # -- on disk: a long list must survive a restart --------------------------
     def _save(self):
         rows = [{'id': j.id, 'url': j.url, 'quality': j.quality, 'state': j.state, 'summary': j.summary}
-                for j in sorted(self._jobs.values(),   # waiting ones last, in the order they will run
-                                key=lambda j: self._pending.index(j.id) + 1 if j.id in self._pending else 0)]
+                for j in self._ordered()]
         try:
             self.config_dir.mkdir(parents=True, exist_ok=True)
             settingsfile.write_json(self.queue_file, {'jobs': rows})
         except OSError:
             pass                                  # the downloads go on without it
+
+    def _ordered(self) -> list[Job]:
+        """Waiting ones last, in the order they will run."""
+        place = {job_id: n for n, job_id in enumerate(self._pending, 1)}
+        return sorted(self._jobs.values(), key=lambda j: place.get(j.id, 0))
 
     def _load(self):
         try:
@@ -145,7 +174,7 @@ class JobQueue:
 
     def list(self) -> list[Job]:
         with self._cv:
-            return list(self._jobs.values())
+            return self._ordered()
 
     def cancel(self, job_id: str) -> bool:
         """False when there is nothing to cancel any more."""

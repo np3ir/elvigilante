@@ -45,3 +45,4 @@ button.secondary { margin:0 .5rem .3rem 0; padding:.35rem .9rem; font-weight:400
 .file-button input { position:absolute; width:1px !important; height:1px; padding:0; opacity:0; }
 .update { margin:0; padding:.8rem 1rem; text-align:center; background:var(--accent); color:#fff; } .update a { color:#fff; margin-left:.4rem; }
 .update[hidden] { display:none; }
+#search { margin-top:.9rem; }
