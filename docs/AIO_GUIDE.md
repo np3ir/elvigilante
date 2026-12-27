@@ -55,7 +55,7 @@ guarda: si reinicias el programa o la PC, continúa donde quedó.
 
 Para ordenar la cola: **Bajar primero** en una tarjeta en espera, **Ver toda la cola** y su buscador, o marca **Poner al principio** al añadir un enlace.
 
-En **Ajustes**, **Descargas a la vez** (de 1 a 4) reparte la lista entre varias descargas.
+En **Ajustes**, **Formato por defecto** vale para todo: sale elegido en Inicio, donde puedes cambiarlo en cada descarga, y así baja lo nuevo de **Vigilados**. Con Dolby Atmos, Vigilados baja también el FLAC, porque no todas las canciones tienen esa mezcla. **Descargas a la vez** (de 1 a 4) reparte la lista entre varias descargas.
 
 Con la casilla de videos de **Ajustes** puesta, las playlists de TIDAL también bajan sus videos. Cuando hay una
 versión nueva, la página lo dice arriba.
@@ -191,7 +191,7 @@ The list is saved: if you restart the program or the computer, it continues wher
 
 To sort the queue: **Download next** on a waiting card, **Show the whole queue** and its search box, or tick **Put at the front** when adding a link.
 
-In **Settings**, **Downloads at once** (1 to 4) shares the list among several downloads.
+In **Settings**, **Default format** applies to everything: it is already chosen on Home, where you can change it for each download, and what is new in **Watched** comes in it. With Dolby Atmos, Watched downloads the FLAC too, because not every song has that mix. **Downloads at once** (1 to 4) shares the list among several downloads.
 
 With the videos box of **Settings** on, TIDAL playlists also download their videos. When a new version is out, the
 page says so at the top.

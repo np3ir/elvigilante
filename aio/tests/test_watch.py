@@ -86,6 +86,39 @@ def test_a_check_queues_only_what_is_new(tmp_path):
         assert client.post('/api/watch', json={'url': 'https://tidal.com/album/1'}, headers=HEAD).status_code == 400
 
 
+class FakeQueue:
+    def __init__(self):
+        self.asked = []
+
+    def submit_many(self, urls, quality, fmt='flac'):
+        self.asked.append((fmt, urls))
+
+
+TRACKS = ['https://tidal.com/browse/track/2', 'https://www.deezer.com/track/3']
+
+
+@pytest.mark.parametrize('fmt, asked', [
+    ('flac', [('flac', TRACKS)]),
+    ('mp3', [('mp3', TRACKS)]),
+    # not everything has an Atmos mix, and only TIDAL gives it: the FLAC comes too, so nothing is lost
+    ('atmos', [('flac', TRACKS), ('atmos', TRACKS[:1])])])
+def test_what_is_new_comes_in_the_format_of_settings_and_only_once(tmp_path, fmt, asked):
+    queue, chosen = FakeQueue(), ['flac']
+    store = watch.Store(tmp_path / 'watch.db')
+    watcher = watch.Watcher(store, [sys.executable, '-c', 'pass'], queue, lambda: 'best', lambda: chosen[0])
+    store.add(LIST)
+    old = {'1': 'https://tidal.com/browse/track/1'}
+    watcher._take({'url': LIST, 'items': old})
+    chosen[0] = fmt                                    # changing it does not ask again for what was there
+    watcher._take({'url': LIST, 'items': old})
+    assert queue.asked == []
+    now = dict(old, **{'2': TRACKS[0], '3': TRACKS[1]})
+    watcher._take({'url': LIST, 'items': now})
+    watcher._take({'url': LIST, 'items': now})
+    assert queue.asked == asked
+    watcher.close()
+
+
 def test_the_artists_of_a_playlist_leave_out_those_already_watched(tmp_path):
     check = tmp_path / 'check.py'
     check.write_text('import json,sys\n'

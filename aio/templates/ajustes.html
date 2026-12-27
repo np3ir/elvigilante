@@ -8,6 +8,12 @@
     <option value="hires" {% if quality == 'hires' %}selected{% endif %}>{{ t('q_hires') }}</option>
     <option value="lossless" {% if quality == 'lossless' %}selected{% endif %}>{{ t('q_lossless') }}</option>
   </select>
+  <label for="s-format">{{ t('default_format') }}</label>
+  <select id="s-format" name="format" aria-describedby="s-format-note">
+    {% for f in ('flac', 'mp3', 'aac', 'atmos') %}<option value="{{ f }}"{% if f == format %} selected{% endif %}>{{ t('f_' + f) }}</option>
+    {% endfor %}
+  </select>
+  <p class="small" id="s-format-note">{{ t('default_format_note') }}</p>
   <fieldset>
     <legend>{{ t('services_label') }}</legend>
     {% for s, name in [('qobuz','Qobuz'),('tidal','TIDAL'),('deezer','Deezer'),('applemusic','Apple Music')] %}

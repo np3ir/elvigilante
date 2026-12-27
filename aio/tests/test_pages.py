@@ -64,7 +64,29 @@ def test_settings_api_saves_quality_and_services(client, dirs):
     s = json.loads((data / 'config' / 'settings.json').read_text(encoding='utf-8'))
     assert s['global']['artist_best_quality']['default_quality'] == 'lossless'
     assert s['global']['artist_best_quality']['disabled_services'] == ['deezer']
-    assert client.get('/api/settings', headers=H).json() == {'quality': 'lossless', 'disabled_services': ['deezer']}
+    assert client.get('/api/settings', headers=H).json() == {
+        'quality': 'lossless', 'format': 'flac', 'disabled_services': ['deezer']}
+
+
+def chosen_format(client, page):
+    select = re.search(r'<select[^>]*name="format".*?</select>', client.get(page, headers=H).text, re.S).group(0)
+    return re.findall(r'<option value="(\w+)" selected>', select)
+
+
+def test_the_default_format_comes_already_chosen_at_home(client, dirs):
+    data, _ = dirs
+    path = data / 'config' / 'settings.json'
+    path.write_text('{}', encoding='utf-8')
+    o = {**H, 'Origin': 'http://localhost:8765'}
+    assert chosen_format(client, '/') == chosen_format(client, '/ajustes') == ['flac']
+    assert client.post('/api/settings', json={'quality': 'best', 'format': 'aac'}, headers=o).status_code == 200
+    assert chosen_format(client, '/') == chosen_format(client, '/ajustes') == ['aac']
+    # a page left open from before the update does not send it: what was chosen stays
+    assert client.post('/api/settings', json={'quality': 'best'}, headers=o).status_code == 200
+    assert client.get('/api/settings', headers=H).json()['format'] == 'aac'
+    assert client.post('/api/settings', json={'quality': 'best', 'format': 'wma'}, headers=o).status_code == 400
+    job = client.post('/api/jobs', json={'url': 'https://tidal.com/album/1'}, headers=o).json()['id']
+    assert next(j for j in client.get('/api/jobs', headers=H).json()['jobs'] if j['id'] == job)['format'] == 'aac'
 
 
 def test_settings_api_rejects_unknown_quality(client, dirs):
