@@ -1,4 +1,5 @@
 """FastAPI app. Run: uvicorn --factory aio.app:app_from_env"""
+import hashlib
 import json
 import os
 import re
@@ -7,14 +8,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from utils import tidal_videos
 
-from . import i18n, messages, naming, settingsfile, update
+from . import i18n, messages, naming, settingsfile, update, watch
 from .accounts import Accounts
 from .apple import ALL_SERVICES, Apple
 from .jobs import MAX_PARALLEL, QUALITIES, JobQueue, extract_links
@@ -23,6 +24,14 @@ from .security import LocalOnly
 
 HERE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=HERE / 'templates')
+
+
+def asset(name: str) -> str:
+    """The address changes with the file: after an update the browser never runs the copy it kept."""
+    return f'/static/{name}?v={hashlib.sha256((HERE / "static" / name).read_bytes()).hexdigest()[:12]}'
+
+
+templates.env.globals['asset'] = asset
 
 
 class SettingsIn(BaseModel):
@@ -50,21 +59,31 @@ class ZoneIn(BaseModel):
     name: str
 
 
+class WatchIn(BaseModel):
+    url: str = ''
+    name: str = ''
+    paused: bool = False
+    on: bool = False
+
+
 class JobIn(BaseModel):
     url: str
     quality: str = 'best'
     first: bool = False             # ahead of everything that is waiting
+    format: str = 'flac'
+    any_quality: bool = False
 
 
 def _job_out(job, request):
     lang = i18n.pick_lang(request.query_params.get('lang'), request.headers.get('accept-language'))
     return {'id': job.id, 'url': job.url, 'quality': job.quality, 'state': job.state,
+            'format': job.fmt, 'any_quality': job.any_quality,
             'progress': messages.progress(job.progress, lang), 'summary': messages.summary(job.summary, lang)}
 
 
 def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd: list[str] = ('orpheus',),
                videos_dir: Path | None = None,
-               lyrics_dir: Path | None = None, **queue_kwargs) -> FastAPI:
+               lyrics_dir: Path | None = None, check_cmd: list[str] | None = None, **queue_kwargs) -> FastAPI:
     data_dir, music_dir = Path(data_dir), Path(music_dir)
     config_dir = data_dir / 'config'
     videos_root = Path(videos_dir or music_dir)   # where the videos folder lives
@@ -78,7 +97,14 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
         app.state.queue = JobQueue(abq_cmd, music_dir=music_dir, log_dir=config_dir / 'logs',
                                    stage_dir=config_dir / 'staging', config_dir=config_dir,
                                    **queue_kwargs)
+        here = Path(__file__).resolve().parents[1]
+        app.state.watcher = watch.Watcher(
+            watch.Store(config_dir / 'watch.db'), check_cmd or [sys.executable, '-u', str(here / 'watch_check.py')],
+            app.state.queue, lambda: abq_settings().get('default_quality', 'best'),
+            env=lambda: dict(os.environ, PYTHONIOENCODING='utf-8', **({'TZ': time_zone()} if time_zone() else {})),
+            log=config_dir / 'logs' / 'watch.log')
         yield
+        app.state.watcher.close()
         app.state.queue.close()
 
     app = FastAPI(title='elvigilante-aio', docs_url=None, redoc_url=None, openapi_url=None,
@@ -173,6 +199,65 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             ('names', tidal_videos.NAMES, v_names, tidal_videos.PIECES)], groups=[
             ('folders', naming.FOLDERS, folders, naming.FOLDER_PIECES), ('names', naming.NAMES, names, naming.NAME_PIECES)])
 
+    @app.get('/vigilados', response_class=HTMLResponse)
+    def watched_page(request: Request):
+        return render(request, 'vigilados')
+
+    @app.get('/api/watch')
+    def watched(kind: str = 'playlist', search: str = '', offset: int = 0):
+        w = app.state.watcher
+        return {**w.store.page(kind, search, offset), 'daily': w.store.get('daily') == '1',
+                'running': w.running, 'done': w.done_now, 'total': w.total, 'error': w.store.get('last_error')}
+
+    @app.post('/api/watch')
+    def watch_add(body: WatchIn):
+        urls, bad = [], 0
+        for link in extract_links(body.url):        # one link, or a whole pasted list
+            try:
+                urls.append(app.state.watcher.store.add(link, body.name))
+            except ValueError:
+                bad += 1
+        if not urls:
+            raise HTTPException(400, 'not a playlist or artist link')
+        app.state.watcher.start(urls)               # the first look only takes note of what is there
+        return {'urls': urls, 'bad': bad}
+
+    @app.post('/api/watch/artists')
+    def watch_artists(body: WatchIn):
+        try:
+            return {'artists': app.state.watcher.artists_of(body.url)}
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except RuntimeError as e:
+            raise HTTPException(502, str(e)[:300])
+
+    @app.get('/api/watch/export')
+    def watch_export(kind: str = 'artist'):
+        kind = 'playlist' if kind == 'playlist' else 'artist'
+        text = ''.join(url + '\n' for url in app.state.watcher.store.links(kind))
+        return PlainTextResponse(text, headers={'Content-Disposition': f'attachment; filename="{kind}s.txt"'})
+
+    @app.post('/api/watch/remove')
+    def watch_remove(body: WatchIn):
+        app.state.watcher.store.remove(body.url)
+        return {'ok': True}
+
+    @app.post('/api/watch/pause')
+    def watch_pause(body: WatchIn):
+        app.state.watcher.store.pause(body.url, body.paused)
+        return {'ok': True}
+
+    @app.post('/api/watch/daily')
+    def watch_daily(body: WatchIn):
+        app.state.watcher.store.set('daily', '1' if body.on else '')
+        if body.on:
+            app.state.watcher.daily()
+        return {'ok': True}
+
+    @app.post('/api/watch/check')
+    def watch_now():
+        return {'started': app.state.watcher.start()}
+
     @app.get('/api/settings')
     def get_settings():
         cfg = abq_settings()
@@ -258,7 +343,8 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             if not links:
                 raise ValueError('not an http(s) link')
             before = {j.id for j in app.state.queue.list()}
-            ids = app.state.queue.submit_many(links, body.quality, first=body.first)
+            ids = app.state.queue.submit_many(links, body.quality, first=body.first, fmt=body.format,
+                                              any_quality=body.any_quality)
             return {'id': ids[0], 'ids': ids, 'repeated': sum(i in before for i in ids)}
         except ValueError as e:
             raise HTTPException(400, str(e))
@@ -324,7 +410,9 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     @app.post('/api/accounts/qobuz/start')
     def qobuz_start(request: Request):
         try:
-            return {'url': app.state.accounts.qobuz_start(f'http://localhost:{request.url.port or 80}')}
+            page = (f'{request.url.scheme}://{request.url.netloc}' if os.environ.get('AIO_PASSWORD')
+                    else f'http://localhost:{request.url.port or 80}')
+            return {'url': app.state.accounts.qobuz_start(page)}
         except QobuzLoginError as e:
             raise HTTPException(502, str(e))
 
@@ -344,13 +432,17 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
     def apple_status():
         return {'state': app.state.apple.status()}
 
+    def apple_answer(state: str) -> dict:
+        reason = app.state.apple.reason if state == 'error' else ''
+        return {'state': state, 'detail': reason} if reason else {'state': state}
+
     @app.post('/api/apple/login')
     def apple_login(body: dict):
-        return {'state': app.state.apple.login(str(body.get('apple_id') or ''), str(body.get('password') or ''))}
+        return apple_answer(app.state.apple.login(str(body.get('apple_id') or ''), str(body.get('password') or '')))
 
     @app.post('/api/apple/challenge')
     def apple_challenge(body: dict):
-        return {'state': app.state.apple.challenge(str(body.get('code') or ''))}
+        return apple_answer(app.state.apple.challenge(str(body.get('code') or '')))
 
     return app
 

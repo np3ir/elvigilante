@@ -505,3 +505,20 @@ def test_deezer_is_asked_only_when_it_can_be_picked(cands, target, expected):
     if not expected:
         pick = abq.choose_service({**cands, 'deezer': ('9', 16, 44.1)}, target, prefer, 'ISRC')[0]
         assert pick == abq.choose_service(cands, target, prefer, 'ISRC')[0]
+
+
+def test_a_song_without_flac_still_gets_a_link(monkeypatch):
+    # the guest lookup keeps no id for it: (None, 0, 0.0, artist)
+    monkeypatch.setitem(abq._TIDAL_ISRC_CACHE, 'X1', (None, 0, 0.0, '1'))
+    monkeypatch.setattr(abq, '_tidal_guest_isrc_query', lambda c: {'X1': [('77', 0, 0.0, '1', True)]})
+    assert abq.any_quality_url(None, 'X1') == 'https://tidal.com/browse/track/77'
+
+
+def test_a_song_tidal_does_not_have_is_taken_from_deezer(monkeypatch):
+    monkeypatch.setattr(abq, '_tidal_guest_isrc_query', lambda c: {})
+    monkeypatch.setattr(abq, '_deezer_public', lambda *a: {'id': 5, 'readable': True})
+    assert abq.any_quality_url(None, 'X2') == 'https://www.deezer.com/track/5'
+    monkeypatch.setattr(abq, '_tidal_guest_isrc_query', lambda c: {'X2': [('77', 0, 0.0, '1', False)]})   # not playable
+    assert abq.any_quality_url(None, 'X2') == 'https://www.deezer.com/track/5'
+    monkeypatch.setattr(abq, '_deezer_public', lambda *a: {})
+    assert abq.any_quality_url(None, 'X2') is None

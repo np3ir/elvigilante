@@ -106,3 +106,26 @@ def test_services_without_apple_follow_the_settings(apple, dirs):
                                               'disabled_services': ['tidal']}}}
     (dirs[0] / 'config' / 'settings.json').write_text(json.dumps(cfg))
     assert apple.services() == 'deezer,qobuz'
+
+
+def test_the_reason_apple_gives_is_kept_without_the_account_in_it(dirs, tmp_path):
+    class GamdlError(Exception):          # gamdl's messages are safe to show; ours to double-check
+        pass
+
+    class AppleStoreError(GamdlError):
+        pass
+
+    def refuse(auth_path, email, password, get_code):
+        raise AppleStoreError(f'Store said no to {email} / {password} (-5000)')
+
+    apple = Apple(dirs[0], enter=refuse, lock_path=tmp_path / 'gamdl.lock')
+    assert apple.login('me@icloud.com', 'secreta') == 'error'
+    assert apple.reason == 'AppleStoreError: Store said no to *** / *** (-5000)'
+
+
+def test_an_unknown_error_shows_only_its_kind(dirs, tmp_path):
+    def crash(auth_path, email, password, get_code):
+        raise OSError('/some/path with details')
+
+    apple = Apple(dirs[0], enter=crash, lock_path=tmp_path / 'gamdl.lock')
+    assert apple.login('me@icloud.com', 'secreta') == 'error' and apple.reason == 'OSError'

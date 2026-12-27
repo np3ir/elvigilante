@@ -31,7 +31,21 @@ class Job:
     progress: str = ''
     summary: str = ''
     cancelled: bool = False
+    fmt: str = 'flac'              # flac | mp3 | aac | atmos
+    any_quality: bool = False      # take what there is when no service has a FLAC
     _tail: deque = field(default_factory=lambda: deque(maxlen=12), repr=False)
+
+
+FORMATS = ('flac', 'mp3', 'aac', 'atmos')
+
+
+def same(job) -> tuple:
+    """What makes two jobs one download: only the options that job uses."""
+    if job.quality == VIDEOS:
+        return job.url, VIDEOS
+    if job.fmt == 'atmos':
+        return job.url, 'atmos'
+    return job.url, job.quality, job.fmt, job.any_quality
 
 
 def check_url(url: str) -> str:
@@ -83,21 +97,25 @@ class JobQueue:
     def submit(self, url: str, quality: str) -> str:
         return self.submit_many([url], quality)[0]
 
-    def submit_many(self, urls, quality: str, first: bool = False) -> list[str]:
+    def submit_many(self, urls, quality: str, first: bool = False, fmt: str = 'flac',
+                    any_quality: bool = False) -> list[str]:
         """One id per different link; a link already waiting or running keeps its job."""
         urls = [check_url(url) for url in urls]
         if quality not in QUALITIES and quality != VIDEOS:
             raise ValueError('unknown quality')
+        if fmt not in FORMATS:
+            raise ValueError('unknown format')
         jobs = [Job(uuid.uuid4().hex[:12], url,   # a single video, like `orpheus <link>`
-                    VIDEOS if (tidal_videos.parse(url) or ('',))[0] == 'video' else quality) for url in urls]
+                    VIDEOS if (tidal_videos.parse(url) or ('',))[0] == 'video' else quality,
+                    fmt=fmt, any_quality=any_quality) for url in urls]
         with self._cv:
             if not any(j.state in ('queued', 'running', 'cancelling') for j in self._jobs.values()):
                 # a new list starts a new count; single links keep the last 20
                 self._jobs = {} if len(jobs) > 1 else dict(list(self._jobs.items())[-20:])
-            active = {(j.url, j.quality): j.id for j in self._jobs.values() if j.state in ('queued', 'running')}
+            active = {same(j): j.id for j in self._jobs.values() if j.state in ('queued', 'running')}
             ids = []
             for job in jobs:
-                job_id = active.setdefault((job.url, job.quality), job.id)
+                job_id = active.setdefault(same(job), job.id)
                 if job_id == job.id:
                     self._jobs[job.id] = job
                     self._pending.append(job.id)
@@ -156,12 +174,12 @@ class JobQueue:
 
     def retry_failed(self) -> int:
         with self._cv:
-            active = {(j.url, j.quality) for j in self._jobs.values() if j.state in ('queued', 'running')}
+            active = {same(j) for j in self._jobs.values() if j.state in ('queued', 'running')}
             failed = []
             for job in [j for j in self._jobs.values() if j.state == 'failed']:
-                if (job.url, job.quality) in active:        # another copy is already going
+                if same(job) in active:        # another copy is already going
                     continue
-                active.add((job.url, job.quality))
+                active.add(same(job))
                 failed.append(job)
             for job in failed:
                 job.state, job.progress, job.summary, job.cancelled = 'queued', '', '', False
@@ -173,7 +191,8 @@ class JobQueue:
 
     # -- on disk: a long list must survive a restart --------------------------
     def _save(self):
-        rows = [{'id': j.id, 'url': j.url, 'quality': j.quality, 'state': j.state, 'summary': j.summary}
+        rows = [{'id': j.id, 'url': j.url, 'quality': j.quality, 'state': j.state, 'summary': j.summary,
+                 'fmt': j.fmt, 'any_quality': j.any_quality}
                 for j in self._ordered()]
         try:
             self.config_dir.mkdir(parents=True, exist_ok=True)
@@ -190,15 +209,17 @@ class JobQueue:
         waiting = set()
         try:
             for row in settingsfile.read(self.queue_file)['jobs']:
-                job = Job(row['id'], row['url'], row['quality'], row['state'], summary=row.get('summary', ''))
+                job = Job(row['id'], row['url'], row['quality'], row['state'], summary=row.get('summary', ''),
+                          fmt=row.get('fmt') if row.get('fmt') in FORMATS else 'flac',
+                          any_quality=bool(row.get('any_quality')))
                 if not (isinstance(job.url, str) and isinstance(job.quality, str)):
                     continue                             # a damaged row: the others still load
                 if job.state == 'cancelling':
                     job.state = 'cancelled'
                 if job.state in ('running', 'queued'):   # it was cut: again, abq skips what is there
-                    if (job.url, job.quality) in waiting:
+                    if same(job) in waiting:
                         continue                         # a repeat saved by an earlier version
-                    waiting.add((job.url, job.quality))
+                    waiting.add(same(job))
                     job.state = 'queued'
                     self._pending.append(job.id)
                 self._jobs[job.id] = job
@@ -319,6 +340,10 @@ class JobQueue:
     def _run(self, job: Job):
         videos = job.quality == VIDEOS
         cmd = [*self.abq_cmd, job.url, '-q', job.quality, '--stage-dir', str(self.stage_dir)]
+        if job.fmt != 'flac':
+            cmd += ['--format', job.fmt]
+        if job.any_quality:
+            cmd += ['--any-if-no-flac']
         if videos:
             cmd = [*self.videos_cmd, 'videos', job.url]
         services = self.services() if self.services and not videos else None

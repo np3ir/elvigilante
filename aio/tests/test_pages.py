@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -88,3 +89,13 @@ def test_every_page_says_the_version_that_is_running(client, monkeypatch):
     monkeypatch.setenv('AIO_VERSION', '9.8.7')
     for path in ('/', '/cuentas', '/apple', '/ajustes'):
         assert '9.8.7' in client.get(path, headers=H).text
+
+
+def test_an_update_never_runs_the_script_the_browser_kept(client):
+    """A new page with last version's app.js sent no format, so an MP3 came down as FLAC."""
+    page = client.get('/?lang=es', headers=H).text
+    for name in ('app.js', 'app.css'):
+        body = client.get(f'/static/{name}', headers=H).content
+        address = f'/static/{name}?v={hashlib.sha256(body).hexdigest()[:12]}'
+        assert f'"{address}"' in page
+        assert client.get(address, headers=H).content == body

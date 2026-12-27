@@ -37,7 +37,7 @@ if (page === 'inicio') {
     ev.preventDefault();
     await zoneSent.catch(() => {});      // so the first download is already dated right
     const r = await api('POST', '/api/jobs',
-      { url: form.url.value.trim(), quality: form.quality.value, first: form.elements.first.checked });
+      { url: form.url.value.trim(), quality: form.quality.value, format: form.elements.format.value, any_quality: form.elements.any_quality.checked, first: form.elements.first.checked });
     if (r.ok) {
       form.url.value = '';
       say(msg, r.data.repeated ? `${T.already_queued}: ${r.data.repeated}` : '');
@@ -100,6 +100,7 @@ if (page === 'inicio') {
       const at = jobs.filter(x => x.state === 'running');      // "Downloading 1 of 2"
       const which = j.state === 'running' && at.length > 1 ? ` ${at.indexOf(j) + 1} / ${at.length}` : '';
       li.append(el('div', 'state', T['st_' + j.state] + which), el('div', 'url', j.url));
+      if (j.format !== 'flac' && j.quality !== 'video') li.append(el('div', 'small', T['f_' + j.format]));
       const text = j.state === 'running' ? j.progress : j.summary;
       if (text) li.append(el('pre', '', text));
       if (j.state === 'cancelled') li.append(el('div', 'small', T.cancelled_note));
@@ -171,7 +172,8 @@ if (page === 'cuentas') {
 }
 
 if (page === 'apple') {
-  const appleProblem = state => ({ busy: T.apple_busy, no_subscription: T.apple_no_subscription })[state] || T.login_error;
+  const appleProblem = ({ state, detail }) => ({ busy: T.apple_busy, no_subscription: T.apple_no_subscription })[state]
+    || (detail ? `${T.login_error} (${detail})` : T.login_error);
   async function refreshApple() {
     const { data } = await api('GET', '/api/apple');
     const b = $('#apple-status');
@@ -187,7 +189,7 @@ if (page === 'apple') {
     btn.disabled = false; form.password.value = '';
     if (r.data.state === 'challenge') { say(msg, ''); $('#apple-code').hidden = false; $('#apple-code input').focus(); }
     else if (r.data.state === 'ok') say(msg, T.saved_ok, 'good');
-    else { say(msg, appleProblem(r.data.state), 'bad'); $('#apple-code').hidden = true; }
+    else { say(msg, appleProblem(r.data), 'bad'); $('#apple-code').hidden = true; }
     refreshApple();
   });
   $('#apple-code').addEventListener('submit', async ev => {
@@ -199,7 +201,7 @@ if (page === 'apple') {
     if (r.data.state !== 'challenge') form.hidden = true;
     if (r.data.state === 'ok') say(msg, T.saved_ok, 'good');
     else if (r.data.state === 'challenge') say(msg, T.code_label);
-    else say(msg, appleProblem(r.data.state), 'bad');
+    else say(msg, appleProblem(r.data), 'bad');
     refreshApple();
   });
 }
@@ -240,4 +242,108 @@ if (page === 'ajustes') {
     const r = await api('POST', '/api/videos', { folder: videos.elements.folder.value, folders: videos.elements.folders.value, names: videos.elements.names.value });
     say($('.msg', videos), r.ok ? T.settings_saved : T[r.data.detail] || T.format_unknown, r.ok ? 'good' : 'bad');
   });
+}
+
+if (page === 'vigilados') {
+  let kind = 'playlist', offset = 0, timer = 0;
+  const msg = $('#watch-msg');
+  const post = async (path, body) => { const r = await api('POST', path, body); await draw(); return r; };
+  async function draw() {
+    clearTimeout(timer);
+    const q = new URLSearchParams({ kind, offset, search: $('#watch-search').value });
+    const d = (await api('GET', '/api/watch?' + q)).data;
+    if (!d.items) return;
+    document.querySelectorAll('[data-kind]').forEach(b => {
+      b.setAttribute('aria-pressed', b.dataset.kind === kind);
+      $('span', b).textContent = d.totals[b.dataset.kind];
+    });
+    $('#watch-note').hidden = kind !== 'artist';
+    $('#watch-export').href = '/api/watch/export?kind=' + kind;
+    $('#watch-daily').checked = d.daily;
+    $('#watch-check').disabled = d.running;
+    if (d.running) say(msg, `${T.watch_running} ${d.done} / ${d.total}`);
+    else if (msg.textContent.startsWith(T.watch_running)) say(msg, d.error || '');
+    $('#watch-list').replaceChildren(...d.items.map(row));
+    if (!d.items.length) $('#watch-list').append(el('li', '', T.watch_empty));
+    $('#watch-less').hidden = offset === 0;
+    $('#watch-more').hidden = offset + d.items.length >= d.matching;
+    if (d.running) timer = setTimeout(draw, 3000);
+  }
+  function row(item) {
+    const li = el('li');
+    const state = item.checked ? `${T.watch_last} ${new Date(item.checked * 1000).toLocaleDateString()} · ${item.found} ${T.watch_new}` : T.watch_never;
+    li.append(el('strong', '', item.name || item.url), ' ',
+      el('small', '', state + (item.paused ? ' · ' + T.watch_paused : '') + (item.error ? ' · ' + item.error : '')), ' ');
+    const pause = el('button', '', item.paused ? T.watch_resume : T.watch_pause), drop = el('button', '', T.watch_remove);
+    pause.type = drop.type = 'button';
+    pause.addEventListener('click', () => post('/api/watch/pause', { url: item.url, paused: !item.paused }));
+    drop.addEventListener('click', () => confirm(`${T.watch_remove}: ${item.name || item.url}?`) && post('/api/watch/remove', { url: item.url }));
+    li.append(pause, ' ', drop);
+    if (kind === 'playlist') {
+      const who = el('button', '', T.watch_who);
+      who.type = 'button';
+      who.addEventListener('click', () => showArtists(item.url));
+      li.append(' ', who);
+    }
+    return li;
+  }
+  let asked = '';
+  async function showArtists(url) {      // nothing is added until the owner ticks it
+    asked = url;
+    const note = $('#found-msg'), list = $('#found-list');
+    $('#found').hidden = false;
+    $('#found-add').hidden = $('#found-all').hidden = true;
+    list.replaceChildren();
+    say(note, T.watch_found_wait);
+    $('#found').scrollIntoView();
+    const r = await api('POST', '/api/watch/artists', { url });
+    if (asked !== url) return;           // another playlist was asked for meanwhile
+    if (!r.ok) return say(note, r.data.detail || T.watch_bad, 'bad');
+    say(note, r.data.artists.length ? '' : T.watch_found_none);
+    $('#found-add').hidden = $('#found-all').hidden = !r.data.artists.length;
+    list.replaceChildren(...r.data.artists.map(a => {
+      const li = el('li'), label = el('label'), box = el('input');
+      box.type = 'checkbox';
+      box.value = a.url;
+      box.dataset.name = a.name;
+      label.append(box, ` ${a.name} (${a.count})`);
+      li.append(label);
+      return li;
+    }));
+  }
+  $('#found-all').addEventListener('click', () => {
+    document.querySelectorAll('#found-list input').forEach(box => { box.checked = true; });
+    $('#found-add').click();
+  });
+  $('#found-add').addEventListener('click', async ev => {
+    ev.target.disabled = true;
+    for (const box of [...document.querySelectorAll('#found-list input:checked')]) {
+      const r = await api('POST', '/api/watch', { url: box.value, name: box.dataset.name });
+      if (r.ok) box.closest('li').remove();
+    }
+    ev.target.disabled = false;
+    draw();
+  });
+  $('#found-close').addEventListener('click', () => { asked = ''; $('#found').hidden = true; });
+  $('#watch-add').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const r = await post('/api/watch', { url: $('#watch-url').value.trim() });
+    if (!r.ok) return say(msg, T.watch_bad, 'bad');
+    $('#watch-url').value = '';
+    const { urls, bad } = r.data;
+    say(msg, urls.length > 1 || bad ? `${T.watch_added}: ${urls.length}` + (bad ? ` · ${T.watch_skipped}: ${bad}` : '') : '');
+    if (urls.length === 1 && urls[0].includes('/playlist/')) showArtists(urls[0]);
+  });
+  $('#watch-file').addEventListener('change', async ev => {
+    const file = ev.target.files[0];
+    if (file) $('#watch-url').value = await file.text();
+    ev.target.value = '';
+  });
+  $('#watch-check').addEventListener('click', () => post('/api/watch/check'));
+  $('#watch-daily').addEventListener('change', ev => post('/api/watch/daily', { on: ev.target.checked }));
+  $('#watch-search').addEventListener('input', () => { offset = 0; draw(); });
+  document.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.kind; offset = 0; draw(); }));
+  $('#watch-more').addEventListener('click', () => { offset += 100; draw(); });
+  $('#watch-less').addEventListener('click', () => { offset = Math.max(0, offset - 100); draw(); });
+  draw();
 }

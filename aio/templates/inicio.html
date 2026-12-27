@@ -16,6 +16,15 @@
     <option value="lossless" {% if quality == 'lossless' %}selected{% endif %}>{{ t('q_lossless') }}</option>
     <option value="video">{{ t('q_video') }}</option>
   </select>
+  <label for="format">{{ t('format_label') }}</label>
+  <select id="format" name="format" aria-describedby="format-note">
+    <option value="flac">{{ t('f_flac') }}</option>
+    <option value="mp3">{{ t('f_mp3') }}</option>
+    <option value="aac">{{ t('f_aac') }}</option>
+    <option value="atmos">{{ t('f_atmos') }}</option>
+  </select>
+  <p class="small" id="format-note">{{ t('format_note') }}</p>
+  <label class="check"><input type="checkbox" name="any_quality"> {{ t('any_quality') }}</label>
   <label class="check"><input type="checkbox" name="first"> {{ t('add_first') }}</label>
   <button type="submit">{{ t('download_button') }}</button>
   <p class="msg" id="job-msg" role="status"></p>

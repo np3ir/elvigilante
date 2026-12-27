@@ -188,3 +188,35 @@ def test_cancel_stops_the_downloader_too_and_lets_abq_deliver(tmp_path):
         wait(gone)
     finally:
         q.close()
+
+
+def test_the_chosen_format_reaches_abq_and_survives_a_restart(tmp_path, monkeypatch):
+    log = tmp_path / 'calls.log'
+    monkeypatch.setenv('FAKE_ABQ_LOG', str(log))
+
+    def queue():
+        return JobQueue(FAKE, music_dir=tmp_path / 'music', log_dir=tmp_path / 'logs',
+                        stage_dir=tmp_path / 'stage', config_dir=tmp_path / 'config', recover=lambda *a, **k: None)
+
+    q = queue()
+    flac = q.submit('https://tidal.com/album/1?sleep=1', 'best')
+    mp3 = q.submit_many(['https://tidal.com/album/1?sleep=1'], 'best', fmt='mp3', any_quality=True)[0]
+    assert flac != mp3                                  # not the same download
+    with pytest.raises(ValueError):
+        q.submit_many(['https://tidal.com/album/2'], 'best', fmt='wma')
+    for _ in range(200):
+        if q.get(mp3).state == 'done':
+            break
+        time.sleep(0.05)
+    q.close()
+    assert '--format mp3 --any-if-no-flac' in log.read_text(encoding='utf-8')
+    again = queue()
+    assert (again.get(mp3).fmt, again.get(mp3).any_quality, again.get(flac).fmt) == ('mp3', True, 'flac')
+    again.close()
+
+
+def test_options_a_job_does_not_use_make_no_second_job():
+    from aio.jobs import VIDEOS, Job, same
+    assert same(Job('1', 'u', VIDEOS, fmt='mp3')) == same(Job('2', 'u', VIDEOS))
+    assert same(Job('1', 'u', 'best', fmt='atmos', any_quality=True)) == same(Job('2', 'u', 'lossless', fmt='atmos'))
+    assert same(Job('1', 'u', 'best', fmt='mp3')) != same(Job('2', 'u', 'best'))

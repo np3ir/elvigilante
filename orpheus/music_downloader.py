@@ -404,6 +404,8 @@ class Downloader:
 
     def __init__(self, settings, module_controls, oprinter, path, third_party_modules=None, use_ansi_colors=True):
         self.global_settings = settings
+        if os.environ.get('ORPHEUS_SPATIAL') == '1':       # one run that asked for Dolby Atmos
+            self.global_settings['codecs'].update(spatial_codecs=True, proprietary_codecs=True)
         self.module_controls = module_controls
         self.oprinter = oprinter
         self.path = path
