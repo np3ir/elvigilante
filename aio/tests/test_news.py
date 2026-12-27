@@ -1,7 +1,9 @@
 """2.6.0: videos of playlists, a visible update notice and a useful progress line."""
 import json
+import re
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -123,3 +125,13 @@ def test_after_a_failed_check_it_asks_again_soon(monkeypatch):
     assert check.newer() == ''
     now[0] += update.RETRY + 1
     assert check.newer() == '2.7.0'
+
+
+def test_the_downloader_keeps_every_choice_the_page_saves():
+    # core.py rewrites settings.json on each download and drops keys it has no default for
+    core = (Path(__file__).parents[2] / 'orpheus' / 'core.py').read_text(encoding='utf-8')
+    for section, keys in (('artist_best_quality', ('default_quality', 'disabled_services', 'parallel_downloads', 'lyrics_folder')),
+                          ('artist_downloading', ('download_videos',))):
+        defaults = re.split(rf'"{section}":\s*\{{', core, maxsplit=1)[1].split('}', 1)[0]
+        for key in keys:
+            assert f'"{key}"' in defaults, key
