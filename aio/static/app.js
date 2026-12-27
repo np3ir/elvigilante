@@ -37,7 +37,7 @@ if (page === 'inicio') {
     ev.preventDefault();
     await zoneSent.catch(() => {});      // so the first download is already dated right
     const r = await api('POST', '/api/jobs',
-      { url: form.url.value.trim(), quality: form.quality.value, first: form.elements.first.checked });
+      { url: form.url.value.trim(), quality: form.quality.value, format: form.elements.format.value, any_quality: form.elements.any_quality.checked, first: form.elements.first.checked });
     if (r.ok) {
       form.url.value = '';
       say(msg, r.data.repeated ? `${T.already_queued}: ${r.data.repeated}` : '');

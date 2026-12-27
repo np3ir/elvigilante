@@ -121,6 +121,10 @@ docker compose up -d
 
 Luego entra en `http://192.168.1.50:8765` (el usuario puede ser cualquiera). Para cerrarla otra vez: `sh red.sh off`. La conexión no va cifrada: úsala solo en tu red de casa y no abras ese puerto en el router.
 
+### Otros formatos
+
+En **Inicio**, el selector **Formato** deja bajar en MP3 320, AAC o Dolby Atmos (solo enlaces de TIDAL). Van aparte, en `_Otros formatos`, y el FLAC del que se convierten no se queda. La casilla **Si no hay FLAC** baja la mejor versión que den TIDAL o Deezer (canción, álbum o playlist).
+
 ### Problemas frecuentes
 
 | Qué pasa | Qué hacer |
@@ -252,6 +256,10 @@ docker compose up -d
 ```
 
 Then go to `http://192.168.1.50:8765` (any user name). To close it again: `sh red.sh off`. The connection is not encrypted: use it only on your home network and do not open that port on the router.
+
+### Other formats
+
+On **Home**, the **Format** list downloads MP3 320, AAC or Dolby Atmos (TIDAL links only). They are saved apart, in `_Otros formatos`, and the FLAC they are converted from is not kept. The **If there is no FLAC** box takes the best version TIDAL or Deezer give (song, album or playlist).
 
 ### Common problems
 

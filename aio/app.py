@@ -61,6 +61,8 @@ class JobIn(BaseModel):
     url: str
     quality: str = 'best'
     first: bool = False             # ahead of everything that is waiting
+    format: str = 'flac'
+    any_quality: bool = False
 
 
 def _job_out(job, request):
@@ -331,7 +333,8 @@ def create_app(data_dir: Path, music_dir: Path, abq_cmd: list[str], orpheus_cmd:
             if not links:
                 raise ValueError('not an http(s) link')
             before = {j.id for j in app.state.queue.list()}
-            ids = app.state.queue.submit_many(links, body.quality, first=body.first)
+            ids = app.state.queue.submit_many(links, body.quality, first=body.first, fmt=body.format,
+                                              any_quality=body.any_quality)
             return {'id': ids[0], 'ids': ids, 'repeated': sum(i in before for i in ids)}
         except ValueError as e:
             raise HTTPException(400, str(e))

@@ -42,6 +42,8 @@ import random
 import re
 import subprocess
 import sys
+import tempfile
+import shutil
 import threading
 import time
 import zlib
@@ -2344,7 +2346,17 @@ def suspects_from_output(text):
     return out
 
 
-def run_orpheus(urls, dlq, out_path, dedup_root=None):
+def any_quality_url(core, isrc):
+    """A link to a recording no service has in FLAC: TIDAL's version of it, else Deezer's."""
+    # asked again: the cache of the FLAC search keeps no id for a version without FLAC
+    for version in (_tidal_guest_isrc_query([isrc]) or {}).get(isrc) or []:
+        if version[0]:
+            return track_url('tidal', version[0])
+    r = _deezer_public(core, f'/track/isrc:{isrc}', f'ISRC {isrc}') or {}
+    return track_url('deezer', r['id']) if r.get('id') and r.get('readable') is not False else None
+
+
+def run_orpheus(urls, dlq, out_path, dedup_root=None, extra_env=None):
     """Run orpheus.py for these track URLs. Streams orpheus output live AND
     captures it, so the caller can tell which tracks failed to resolve (a 404 /
     dead id writes no error.txt). Returns (returncode, captured_stdout).
@@ -2359,6 +2371,7 @@ def run_orpheus(urls, dlq, out_path, dedup_root=None):
     env['ORPHEUS_NO_STAGE'] = '1'   # abq decides staging itself (see main / --no-stage)
     if dedup_root:      # staging: keep the duplicate check pointed at the real library
         env['ORPHEUS_DEDUP_ROOT'] = dedup_root
+    env.update(extra_env or {})
     p = subprocess.Popen(cmd, cwd=SCRIPT_DIR, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding='utf-8', errors='replace', bufsize=1, env=env)
@@ -2568,6 +2581,11 @@ def main():
                                 '(Spotify is a metadata-only source: audio comes from the other services.)')
     ap.add_argument('-q', '--quality', default=None,
                     help='best|max | hires|24|hifi | lossless|16  (default from settings.json: %(default)s)')
+    ap.add_argument('--format', dest='fmt', default='flac', choices=('flac', 'mp3', 'aac', 'atmos'),
+                    help='mp3/aac: converted from the FLAC, which is not kept. atmos: TIDAL links only. '
+                         'All of them go to "_Otros formatos", apart from the library.')
+    ap.add_argument('--any-if-no-flac', action='store_true',
+                    help='A song no service has in FLAC is downloaded in the best TIDAL or Deezer give.')
     ap.add_argument('--exact', action='store_true',
                     help='With hires/24: skip a track if no hi-res exists instead of falling back to 16-bit.')
     ap.add_argument('--services', default=None,
@@ -2646,6 +2664,16 @@ def main():
         from utils.out_path import normalize_out_path
         out_path = normalize_out_path(out_path)
 
+    # Other formats than the library's FLAC: downloaded to a work folder, delivered apart.
+    from utils import other_formats
+    other = None
+    if args.fmt != 'flac':
+        other = tempfile.mkdtemp(prefix='abq-format-')
+        args.no_dedup = args.no_stage = True      # what the library has in FLAC does not count
+        cfg['lyrics_folder'] = ''                 # those are kept for the library's songs
+        if args.fmt in other_formats.LOSSY:
+            dlq = 'lossless'                      # 16 bit is all an MP3 or AAC needs
+
     from utils import stage_publish as _sp
     stage_dir = _sp.resolve_stage_dir(settings, out_path, args.no_stage, args.stage_dir, SCRIPT_DIR)
     upgrade = library_upgrade_enabled(settings)
@@ -2663,6 +2691,8 @@ def main():
         return stage_box['stage']
 
     def run_batch(urls):
+        if other:
+            return run_orpheus(urls, dlq, other, dedup_root=other)
         stg = get_stage()
         _rc_, out_ = run_orpheus(urls, dlq, stg.run_dir if stg else out_path,
                                  dedup_root=out_path if stg else None)
@@ -2742,7 +2772,17 @@ def main():
     lyrics_ready = False   # set once the song list is final (not on --dry)
     videos_ready = False
     try:
+        if args.fmt == 'atmos':
+            # Not a choice between services: TIDAL's own mix of the link, where there is one.
+            if src_service != 'tidal':
+                log('⚠️ Dolby Atmos: only TIDAL links')
+            elif not args.dry:
+                run_orpheus([f'https://tidal.com/browse/{mtype}/{mid}'], 'atmos', other, dedup_root=other,
+                            extra_env=dict(other_formats.env_for_orpheus(), ORPHEUS_SPATIAL='1'))
+            return
+
         union = {}  # isrc -> {service: (id, bd, sr)}
+        lacking = []  # ISRCs no service has in FLAC and the library does not have either
         _ORPHAN_ISRCS.clear()
         artist_name = ''  # set below for artist links; kept '' for album/track/playlist
 
@@ -2895,6 +2935,9 @@ def main():
                     pass
             plan.append((isrc, order))
 
+        if args.any_if_no_flac and unfound:
+            lacking = [i for i in sorted(set(isrcs) - set(union)) if not (idx is not None and idx.candidates(i))]
+
         if idx is not None:
             idx.close()
 
@@ -2947,6 +2990,19 @@ def main():
             log('\n--lrc-only: no audio downloaded; saving the missing lyrics of the songs in the library')
             return
 
+        if lacking:
+            urls = [u for u in (any_quality_url(core, i) for i in lacking) if u]
+            log(f'\n=== No FLAC: {len(urls)} of {len(lacking)} recording(s) in the best TIDAL/Deezer give ===')
+            if urls:
+                work = other or tempfile.mkdtemp(prefix='abq-format-')
+                run_orpheus(urls, 'hifi', work, dedup_root=work, extra_env=other_formats.env_for_orpheus())
+                if not other:
+                    n = other_formats.deliver(work, out_path, 'any', log)
+                    shutil.rmtree(work, ignore_errors=True)
+                    log(f'✔ without FLAC: {n} song(s) delivered')
+
+        if not plan and lacking:
+            return
         if not plan:
             log('Nothing to download.')
             return
@@ -3089,6 +3145,12 @@ def main():
 
         log('\nDone.')
     finally:
+        if other:
+            videos_ready = False
+            n = other_formats.deliver(other, out_path, args.fmt, log)
+            shutil.rmtree(other, ignore_errors=True)
+            name = other_formats.NAMES[args.fmt]
+            log(f'✔ {name}: {n} song(s) in {other_formats.FOLDER}/{name}')
         if stage_box['stage'] is not None:
             try:
                 st = stage_box['stage'].finish()

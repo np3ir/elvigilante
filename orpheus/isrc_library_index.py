@@ -88,7 +88,7 @@ class IsrcLibraryIndex:
 
     # ---- the scan ----
     def _iter_audio(self):
-        skip_dirs = {'_duplicados', '_no_flac_quarantine'}
+        skip_dirs = {'_duplicados', '_no_flac_quarantine', '_otros formatos'}
         for dirpath, dirs, files in os.walk(self.root, onerror=self._walk_error):
             # Never index the dedupe quarantine or the non-FLAC quarantine —
             # moved-aside copies must not re-count as library files.
