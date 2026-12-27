@@ -1,5 +1,7 @@
 """Download queue: one `abq` run at a time, progress read from its output."""
+import json
 import os
+import re
 import signal
 import subprocess
 import threading
@@ -10,6 +12,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from utils import tidal_videos
+
+from . import settingsfile
 
 QUALITIES = {'best', 'max', 'hires', '24', 'hifi', 'lossless', '16'}
 VIDEOS = 'video'       # TIDAL videos: `orpheus videos` instead of abq
@@ -37,6 +41,12 @@ def check_url(url: str) -> str:
     return url
 
 
+def extract_links(text: str) -> list[str]:
+    """Every link of a pasted list, in order and once: "abq", ";" and the like are left out."""
+    found = re.findall(r'https?://(?:(?!,\s*https?://)[^\s;"\'<>])+', text or '')
+    return list(dict.fromkeys(link.rstrip(',.)') for link in found))
+
+
 def _default_recover(staging_dir, final_root, config_dir, **kw):
     from utils.stage_publish import recover_leftovers
     return recover_leftovers(staging_dir, final_root, config_dir, **kw)
@@ -56,28 +66,80 @@ class JobQueue:
         self._closed = False
         self._proc = None
         self.log_dir.mkdir(parents=True, exist_ok=True)
+        self.queue_file = self.config_dir / 'queue.json'
+        self._load()
         self._thread = threading.Thread(target=self._worker, args=(recover, prepare_cmd), daemon=True)
         self._thread.start()
 
     # -- public ---------------------------------------------------------------
     def submit(self, url: str, quality: str) -> str:
-        url = check_url(url)
+        return self.submit_many([url], quality)[0]
+
+    def submit_many(self, urls, quality: str) -> list[str]:
+        urls = [check_url(url) for url in urls]
         if quality not in QUALITIES and quality != VIDEOS:
             raise ValueError('unknown quality')
-        if (tidal_videos.parse(url) or ('',))[0] == 'video':   # a single video, like `orpheus <link>`
-            quality = VIDEOS
-        job = Job(uuid.uuid4().hex[:12], url, quality)
+        jobs = [Job(uuid.uuid4().hex[:12], url,   # a single video, like `orpheus <link>`
+                    VIDEOS if (tidal_videos.parse(url) or ('',))[0] == 'video' else quality) for url in urls]
         with self._cv:
-            self._jobs[job.id] = job
-            self._pending.append(job.id)
+            if not any(j.state in ('queued', 'running', 'cancelling') for j in self._jobs.values()):
+                # a new list starts a new count; single links keep the last 20
+                self._jobs = {} if len(jobs) > 1 else dict(list(self._jobs.items())[-20:])
+            for job in jobs:
+                self._jobs[job.id] = job
+                self._pending.append(job.id)
+            self._save()
             self._cv.notify()
-        return job.id
+        return [job.id for job in jobs]
+
+    def cancel_all(self):
+        with self._cv:
+            for job_id in [*reversed(self._pending)]:
+                self.cancel(job_id)
+            for job in list(self._jobs.values()):
+                self.cancel(job.id)
+
+    def retry_failed(self) -> int:
+        with self._cv:
+            failed = [j for j in self._jobs.values() if j.state == 'failed']
+            for job in failed:
+                job.state, job.progress, job.summary, job.cancelled = 'queued', '', '', False
+                job._tail.clear()
+                self._pending.append(job.id)
+            self._save()
+            self._cv.notify()
+        return len(failed)
+
+    # -- on disk: a long list must survive a restart --------------------------
+    def _save(self):
+        rows = [{'id': j.id, 'url': j.url, 'quality': j.quality, 'state': j.state, 'summary': j.summary}
+                for j in sorted(self._jobs.values(),   # waiting ones last, in the order they will run
+                                key=lambda j: self._pending.index(j.id) + 1 if j.id in self._pending else 0)]
+        try:
+            self.config_dir.mkdir(parents=True, exist_ok=True)
+            settingsfile.write_json(self.queue_file, {'jobs': rows})
+        except OSError:
+            pass                                  # the downloads go on without it
+
+    def _load(self):
+        try:
+            for row in settingsfile.read(self.queue_file)['jobs']:
+                job = Job(row['id'], row['url'], row['quality'], row['state'], summary=row.get('summary', ''))
+                if job.state == 'cancelling':
+                    job.state = 'cancelled'
+                if job.state in ('running', 'queued'):   # it was cut: again, abq skips what is there
+                    job.state = 'queued'
+                    self._pending.append(job.id)
+                self._jobs[job.id] = job
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
 
     def get(self, job_id: str) -> Job | None:
         return self._jobs.get(job_id)
 
     def list(self) -> list[Job]:
-        return list(self._jobs.values())
+        with self._cv:
+            return list(self._jobs.values())
 
     def cancel(self, job_id: str) -> bool:
         """False when there is nothing to cancel any more."""
@@ -92,6 +154,7 @@ class JobQueue:
             else:
                 job.state = 'cancelling'
                 self._stop()
+            self._save()
         return True
 
     def _stop(self):
@@ -169,7 +232,9 @@ class JobQueue:
         with self._cv:
             if not job.cancelled:
                 job.state = 'running'
+                self._save()
         env = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
+        proc = None
         try:
             with open(self.log_dir / f'{job.id}.log', 'w', encoding='utf-8') as log:
                 proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -191,7 +256,14 @@ class JobQueue:
                         results.append(line)
                 code = proc.wait()
         except OSError as e:
+            if proc is not None and proc.poll() is None:   # two downloads never share the staging folder
+                proc.kill()
+                proc.wait()
             job.state, job.summary = 'failed', f'could not start abq: {e}'
+            with self._cv:
+                self._save()
+            return
+        if self._closed:                 # the program is stopping: it stays in the list for next time
             return
         if job.cancelled and 'Done.' not in results:
             job.state, job.summary = 'cancelled', '\n'.join(results)
@@ -200,3 +272,5 @@ class JobQueue:
         else:
             job.state = 'failed'
             job.summary = '\n'.join(dict.fromkeys([*results[:1], *job._tail]))
+        with self._cv:
+            self._save()

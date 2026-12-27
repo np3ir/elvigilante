@@ -7,7 +7,8 @@
 {% endif %}
 <form id="job-form" class="card">
   <label for="url">{{ t('link_label') }}</label>
-  <input id="url" name="url" type="url" required placeholder="{{ t('link_placeholder') }}" autocomplete="off">
+  <textarea id="url" name="url" rows="3" required placeholder="{{ t('link_placeholder') }}" autocomplete="off" spellcheck="false"></textarea>
+  <label class="file-button"><input id="list-file" type="file" accept=".txt,text/plain">{{ t('load_file') }}</label>
   <label for="quality">{{ t('quality_label') }}</label>
   <select id="quality" name="quality">
     <option value="best" {% if quality == 'best' %}selected{% endif %}>{{ t('q_best') }}</option>
@@ -21,5 +22,10 @@
 <p class="small">{{ t('music_folder_note') }}</p>
 <h2>{{ t('queue_title') }}</h2>
 <p class="notice" id="preparing" hidden>{{ t('preparing') }}</p>
+<div id="batch" hidden>
+  <p id="batch-count" role="status"></p>
+  <button type="button" id="retry-failed" class="secondary">{{ t('retry_failed') }}</button>
+  <button type="button" id="cancel-all" class="secondary">{{ t('cancel_all') }}</button>
+</div>
 <ul id="jobs" class="jobs"><li class="empty">{{ t('queue_empty') }}</li></ul>
 {% endblock %}

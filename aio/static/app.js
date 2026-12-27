@@ -30,11 +30,37 @@ if (page === 'inicio') {
     const r = await api('POST', '/api/jobs', { url: form.url.value.trim(), quality: form.quality.value });
     if (r.ok) { form.url.value = ''; say(msg, ''); refreshJobs(); } else say(msg, T.bad_link, 'bad');
   });
+  $('#list-file').addEventListener('change', async ev => {
+    const file = ev.target.files[0];
+    if (file) form.url.value = await file.text();
+    ev.target.value = '';
+  });
+  $('#retry-failed').addEventListener('click', async () => { await api('POST', '/api/jobs/retry-failed'); refreshJobs(); });
+  $('#cancel-all').addEventListener('click', async () => {
+    if (!confirm(T.cancel_all_ask)) return;
+    await api('POST', '/api/jobs/cancel-all'); refreshJobs();
+  });
+  // A list of hundreds is not drawn whole: what runs, what comes next, what failed and the last finished.
+  function shown(all) {
+    if (all.length <= 25) return all.slice().reverse();
+    const of = (...states) => all.filter(j => states.includes(j.state));
+    return [...of('running', 'cancelling'), ...of('queued').slice(0, 5), ...of('failed').slice(-50),
+            ...of('done', 'cancelled').slice(-10).reverse()];
+  }
+  function count(all) {
+    const n = state => all.filter(j => j.state === state).length;
+    $('#batch').hidden = all.length < 2 && !n('failed');
+    $('#batch-count').textContent = [`${T.batch_done}: ${n('done')} / ${all.length}`,
+      `${T.batch_waiting}: ${n('queued')}`, `${T.batch_failed}: ${n('failed')}`].join(' · ');
+    $('#retry-failed').hidden = !n('failed');
+    $('#cancel-all').hidden = !(n('queued') + n('running'));
+  }
   async function refreshJobs() {
     const { data } = await api('GET', `/api/jobs?lang=${document.documentElement.lang}`);
     $('#preparing').hidden = !data.preparing;
     const list = $('#jobs');
-    const jobs = (data.jobs || []).slice().reverse();
+    count(data.jobs || []);
+    const jobs = shown(data.jobs || []);
     const focused = document.activeElement?.dataset.id;   // the list is drawn again every 2 s
     list.replaceChildren(...(jobs.length ? jobs.map(j => {
       const li = el('li', j.state);
